@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { Geist } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -13,15 +13,12 @@ import { PostBookingFeedbackPrompt } from "@/features/feedback/post-booking-prom
 import { createClient } from "@/lib/supabase/server";
 import { getSiteUrl } from "@/lib/site-url";
 
-// Body/UI text — variable font, used at 400-600.
-const inter = Inter({
+// One typeface for everything — body, UI, and headings alike (weights
+// 400-700). globals.css aliases --font-display/--font-heading to this same
+// variable, so shadcn components that specifically ask for "the heading
+// font" still work without changes.
+const geist = Geist({
   variable: "--font-sans",
-  subsets: ["latin"],
-});
-
-// Headings/display text — variable font, used at 600-800.
-const plusJakartaSans = Plus_Jakarta_Sans({
-  variable: "--font-display",
   subsets: ["latin"],
 });
 
@@ -94,7 +91,7 @@ export default async function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${inter.variable} ${plusJakartaSans.variable}`}
+      className={geist.variable}
     >
       {/* Resource hints for the map/geocoding and data hosts hit on nearly
           every page — Next.js hoists these into <head> automatically. */}

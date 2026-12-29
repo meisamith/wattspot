@@ -41,6 +41,18 @@ export function ExploreSpotCardSkeleton() {
   );
 }
 
+export function NearbySpotCardSkeleton() {
+  return (
+    <div className="w-[250px] shrink-0 overflow-hidden rounded-2xl bg-card shadow-md shadow-black/5">
+      <Skeleton className="h-32 w-full rounded-none" />
+      <div className="space-y-2 p-3.5">
+        <Skeleton className="h-4 w-4/5" />
+        <Skeleton className="h-3.5 w-1/2" />
+      </div>
+    </div>
+  );
+}
+
 export function HostSpotCardSkeleton() {
   return (
     <Card className="overflow-hidden ring-1 ring-foreground/10">

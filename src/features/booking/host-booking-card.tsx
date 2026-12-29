@@ -4,6 +4,7 @@ import { formatDateTimeIST } from "@/lib/datetime";
 import { formatRupees } from "@/lib/money";
 import { getInitials } from "@/lib/utils";
 import { BookingStatusBadge } from "./status-badge";
+import { PriceBreakdown } from "./price-breakdown";
 import type { HostBookingRow } from "./queries";
 
 export function HostBookingCard({ booking }: { booking: HostBookingRow }) {
@@ -28,6 +29,16 @@ export function HostBookingCard({ booking }: { booking: HostBookingRow }) {
             {booking.status === "cancelled" ? "—" : `₹${formatRupees(booking.host_payout)}`}
           </p>
         </div>
+        {booking.status !== "cancelled" ? (
+          <details className="group text-sm">
+            <summary className="cursor-pointer list-none text-xs font-medium text-muted-foreground hover:text-foreground">
+              How this payout was calculated
+            </summary>
+            <div className="mt-2 border-t border-border pt-2">
+              <PriceBreakdown hours={booking.hours} pricePerHour={booking.spots.price_per_hour} audience="host" />
+            </div>
+          </details>
+        ) : null}
       </CardContent>
     </Card>
   );

@@ -21,7 +21,7 @@ export function AuthCard({
         </div>
         <Card className="ring-1 ring-foreground/10">
           <CardHeader className="px-6 pt-6 text-center sm:px-8 sm:pt-8">
-            <CardTitle className="text-xl font-semibold sm:text-2xl">{title}</CardTitle>
+            <CardTitle className="text-h3 font-semibold">{title}</CardTitle>
             {description ? (
               <CardDescription className="text-balance">{description}</CardDescription>
             ) : null}

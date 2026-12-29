@@ -96,7 +96,7 @@ export default async function SpotDetailPage({
               </span>
             ) : null}
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="text-h1 font-semibold text-foreground">
             {spot.title}
           </h1>
           <p className="flex items-center gap-1 text-muted-foreground">

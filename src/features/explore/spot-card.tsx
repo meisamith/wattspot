@@ -47,7 +47,7 @@ export function ExploreSpotCard({
       onBlur={() => onHoverChange(false)}
       data-spot-id={spot.id}
       className={cn(
-        "flex gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "flex touch-manipulation select-none gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         selected ? "border-primary ring-1 ring-primary" : "border-border",
       )}
     >

@@ -1,0 +1,373 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { toast } from "sonner";
+import { Car, Loader2, LocateFixed, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ChipToggle } from "@/components/shared/chip-toggle";
+import { EmptyState } from "@/components/shared/empty-state";
+import { ErrorState } from "@/components/shared/error-state";
+import { MapBottomSheet } from "@/components/shared/map-bottom-sheet";
+import { ExploreSpotCardSkeleton, NearbySpotCardSkeleton } from "@/components/shared/skeletons";
+import { ExploreSpotCard } from "@/features/explore/spot-card";
+import { fetchSpotsInBounds, type ExploreSpot } from "@/features/explore/queries";
+import { DEFAULT_FILTERS } from "@/features/explore/types";
+import type { NearestAlternative } from "@/features/explore/spot-list";
+import { ActiveTripPill } from "@/features/booking/active-trip-pill";
+import type { BookingWithSpot } from "@/features/booking/queries";
+import { distanceKm, estimateDriveMinutes, type LatLngBounds } from "@/lib/geo";
+import { cn } from "@/lib/utils";
+import type { SpotType } from "@/types/database";
+import { HomeSearchBar } from "./home-search-bar";
+import { NearbySpotCard } from "./nearby-spot-card";
+
+const ExploreMap = dynamic(() => import("@/features/explore/explore-map"), {
+  ssr: false,
+  loading: () => <Skeleton className="size-full rounded-none" />,
+});
+
+const MYSURU_CENTER: [number, number] = [12.2958, 76.6394];
+const LOCATION_BOX_DEGREES = 0.03;
+const PEEK_DEGREES = 0.16;
+
+function boxAround(lat: number, lng: number): LatLngBounds {
+  return {
+    north: lat + LOCATION_BOX_DEGREES,
+    south: lat - LOCATION_BOX_DEGREES,
+    east: lng + LOCATION_BOX_DEGREES,
+    west: lng - LOCATION_BOX_DEGREES,
+  };
+}
+
+type Intent = "charge" | "park" | null;
+
+export function HomeExplore({
+  activeTrip = null,
+  canExtend = false,
+}: {
+  activeTrip?: BookingWithSpot | null;
+  canExtend?: boolean;
+}) {
+  const [intent, setIntent] = useState<Intent>(null);
+  const [spots, setSpots] = useState<ExploreSpot[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [lastQueriedBounds, setLastQueriedBounds] = useState<LatLngBounds | null>(null);
+  const [center, setCenter] = useState<[number, number]>(MYSURU_CENTER);
+  const [zoom, setZoom] = useState(13);
+  const [flyToken, setFlyToken] = useState(0);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [nearestAlternative, setNearestAlternative] = useState<NearestAlternative | null>(null);
+
+  const requestIdRef = useRef(0);
+  const altRequestIdRef = useRef(0);
+  const initialFetchDoneRef = useRef(false);
+
+  const filters = useMemo(() => {
+    const types: SpotType[] =
+      intent === "charge" ? ["charger", "both"] : intent === "park" ? ["parking", "both"] : [];
+    return { ...DEFAULT_FILTERS, types };
+  }, [intent]);
+
+  const refetch = useCallback(
+    async (bounds: LatLngBounds) => {
+      const requestId = ++requestIdRef.current;
+      setLoading(true);
+      setError(null);
+      setLastQueriedBounds(bounds);
+      try {
+        const result = await fetchSpotsInBounds(bounds, filters);
+        if (requestId !== requestIdRef.current) return;
+        setSpots(result);
+      } catch (err) {
+        if (requestId !== requestIdRef.current) return;
+        setError(err instanceof Error ? err.message : "Couldn't load spots nearby. Please try again.");
+      } finally {
+        if (requestId === requestIdRef.current) setLoading(false);
+      }
+    },
+    [filters],
+  );
+
+  useEffect(() => {
+    if (!lastQueriedBounds) return;
+    refetch(lastQueriedBounds);
+    // Only the intent chip should trigger this refetch, reusing whatever
+    // bounds are already on screen — not `refetch` itself (it changes
+    // identity whenever filters do).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intent]);
+
+  // Whenever the current view comes back empty, quietly peek at a much wider
+  // area (same filters) just to name the nearest place that *does* have
+  // matches — mirrors ExploreView's identical behaviour on /explore.
+  useEffect(() => {
+    if (loading || error || spots.length > 0 || !lastQueriedBounds) {
+      setNearestAlternative(null);
+      return;
+    }
+    const requestId = ++altRequestIdRef.current;
+    const originLat = userLocation?.lat ?? (lastQueriedBounds.north + lastQueriedBounds.south) / 2;
+    const originLng = userLocation?.lng ?? (lastQueriedBounds.east + lastQueriedBounds.west) / 2;
+    const widerBounds: LatLngBounds = {
+      north: Math.max(lastQueriedBounds.north, originLat + PEEK_DEGREES),
+      south: Math.min(lastQueriedBounds.south, originLat - PEEK_DEGREES),
+      east: Math.max(lastQueriedBounds.east, originLng + PEEK_DEGREES),
+      west: Math.min(lastQueriedBounds.west, originLng - PEEK_DEGREES),
+    };
+
+    fetchSpotsInBounds(widerBounds, filters)
+      .then((result) => {
+        if (requestId !== altRequestIdRef.current) return;
+        if (result.length === 0) {
+          setNearestAlternative(null);
+          return;
+        }
+        const withDistance = result
+          .map((s) => ({ spot: s, d: distanceKm(originLat, originLng, s.lat, s.lng) }))
+          .sort((a, b) => a.d - b.d);
+        const nearest = withDistance[0];
+        const locality = nearest.spot.locality ?? nearest.spot.city;
+        const count = withDistance.filter((x) => (x.spot.locality ?? x.spot.city) === locality).length;
+        setNearestAlternative({ locality, count, distanceKm: nearest.d, lat: nearest.spot.lat, lng: nearest.spot.lng });
+      })
+      .catch(() => {
+        if (requestId === altRequestIdRef.current) setNearestAlternative(null);
+      });
+  }, [loading, error, spots.length, lastQueriedBounds, filters, userLocation]);
+
+  function handleInitialBounds(bounds: LatLngBounds) {
+    if (initialFetchDoneRef.current) return;
+    initialFetchDoneRef.current = true;
+    refetch(bounds);
+  }
+
+  function handleLocationPicked(lat: number, lng: number) {
+    setCenter([lat, lng]);
+    setZoom(14);
+    setFlyToken((t) => t + 1);
+    refetch(boxAround(lat, lng));
+  }
+
+  function handleViewAlternative() {
+    if (!nearestAlternative) return;
+    setCenter([nearestAlternative.lat, nearestAlternative.lng]);
+    setZoom(14);
+    setFlyToken((t) => t + 1);
+    refetch(boxAround(nearestAlternative.lat, nearestAlternative.lng));
+  }
+
+  function handleUseMyLocation() {
+    if (!navigator.geolocation) {
+      toast.error("Location isn't available", {
+        description: "Your browser doesn't support this. Try searching for a place instead.",
+      });
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLocating(false);
+        const { latitude, longitude } = position.coords;
+        setUserLocation({ lat: latitude, lng: longitude });
+        setCenter([latitude, longitude]);
+        setZoom(14);
+        setFlyToken((t) => t + 1);
+        refetch(boxAround(latitude, longitude));
+      },
+      () => {
+        setLocating(false);
+        toast.error("Couldn't get your location", {
+          description: "Please allow location access, or search for a place instead.",
+        });
+      },
+      { enableHighAccuracy: true, timeout: 8000 },
+    );
+  }
+
+  function toggleIntent(value: "charge" | "park") {
+    setIntent((current) => (current === value ? null : value));
+  }
+
+  const countLabel = loading ? "Finding spots…" : `${spots.length} spot${spots.length === 1 ? "" : "s"} near you`;
+
+  function renderList(variant: "mobile" | "desktop") {
+    if (error) {
+      return (
+        <ErrorState
+          className={variant === "mobile" ? "mx-4" : undefined}
+          title="Couldn't load nearby spots"
+          description={error}
+          onRetry={() => lastQueriedBounds && refetch(lastQueriedBounds)}
+        />
+      );
+    }
+
+    if (loading && spots.length === 0) {
+      return variant === "mobile" ? (
+        <div className="flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <NearbySpotCardSkeleton key={i} />
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <ExploreSpotCardSkeleton key={i} />
+          ))}
+        </div>
+      );
+    }
+
+    if (!loading && spots.length === 0) {
+      return (
+        <EmptyState
+          className={variant === "mobile" ? "mx-4" : undefined}
+          title={nearestAlternative ? "No spots right here" : "No spots in this area yet"}
+          description={
+            nearestAlternative
+              ? `${nearestAlternative.count} spot${nearestAlternative.count === 1 ? "" : "s"} in ${nearestAlternative.locality}, about ${estimateDriveMinutes(nearestAlternative.distanceKm)} min away.`
+              : "Try searching a different locality, or switch what you're looking for."
+          }
+          action={
+            nearestAlternative ? (
+              <Button variant="outline" onClick={handleViewAlternative}>
+                View {nearestAlternative.locality}
+              </Button>
+            ) : undefined
+          }
+        />
+      );
+    }
+
+    return variant === "mobile" ? (
+      <div className="flex gap-3 overflow-x-auto px-4 pb-1 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {spots.map((spot) => (
+          <NearbySpotCard
+            key={spot.id}
+            spot={spot}
+            distanceKm={userLocation ? distanceKm(userLocation.lat, userLocation.lng, spot.lat, spot.lng) : null}
+            selected={spot.id === selectedId}
+            onSelect={() => setSelectedId(spot.id)}
+            onHoverChange={(hovering) => setHoveredId(hovering ? spot.id : null)}
+          />
+        ))}
+      </div>
+    ) : (
+      <div className="flex flex-col gap-3">
+        {spots.map((spot) => (
+          <ExploreSpotCard
+            key={spot.id}
+            spot={spot}
+            distanceKm={userLocation ? distanceKm(userLocation.lat, userLocation.lng, spot.lat, spot.lng) : null}
+            selected={spot.id === selectedId}
+            onSelect={() => setSelectedId(spot.id)}
+            onHoverChange={(hovering) => setHoveredId(hovering ? spot.id : null)}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <section className="relative h-[calc(100svh-4rem)] min-h-[560px] overflow-hidden lg:grid lg:min-h-[640px] lg:grid-cols-[minmax(380px,440px)_1fr]">
+      <div className="absolute inset-0 z-0 lg:static lg:col-start-2 lg:row-start-1">
+        <ExploreMap
+          spots={spots}
+          selectedId={selectedId}
+          hoveredId={hoveredId}
+          onSelect={setSelectedId}
+          onHover={setHoveredId}
+          center={center}
+          zoom={zoom}
+          flyToken={flyToken}
+          lastQueriedBounds={lastQueriedBounds}
+          onSearchThisArea={refetch}
+          onInitialBounds={handleInitialBounds}
+          userLocation={userLocation}
+        />
+        <button
+          type="button"
+          onClick={handleUseMyLocation}
+          disabled={locating}
+          aria-label="Use my current location"
+          className="absolute right-4 bottom-[196px] z-[900] flex size-11 select-none items-center justify-center rounded-full bg-card shadow-lg shadow-black/15 transition-opacity disabled:opacity-60 lg:bottom-6"
+        >
+          {locating ? (
+            <Loader2 className="size-[18px] animate-spin text-primary" aria-hidden="true" />
+          ) : (
+            <LocateFixed className="size-[18px] text-primary" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+
+      {/* Overlay wrapper: pointer-events-none so the "empty" space between
+          the search bar and the sheet lets drag/pinch/click reach the map
+          underneath — only the two real overlay pieces re-enable it. On
+          desktop this becomes the real (non-overlay) left column, so the
+          whole thing goes back to normal pointer-events. */}
+      <div className="pointer-events-none relative z-10 h-full lg:pointer-events-auto lg:static lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:overflow-hidden lg:border-r lg:border-border lg:bg-background">
+        <div className="hidden lg:block lg:px-8 lg:pt-10 lg:pb-6">
+          <h1 className="text-display font-semibold text-balance text-foreground">
+            Parking and EV charging, from people nearby.
+          </h1>
+          <p className="mt-3 text-balance text-muted-foreground">
+            Book a driveway, office spot or home charger by the hour in Mysuru and Bengaluru — pay
+            online, no calls needed.
+          </p>
+        </div>
+
+        <div className="pointer-events-none absolute inset-x-4 top-4 z-30 lg:static lg:inset-auto lg:px-8">
+          {activeTrip ? (
+            <div className="pointer-events-none mb-2.5 flex justify-center lg:mb-3 lg:justify-start">
+              <ActiveTripPill booking={activeTrip} canExtend={canExtend} className="pointer-events-auto" />
+            </div>
+          ) : null}
+          <div className="pointer-events-auto">
+            <HomeSearchBar center={{ lat: center[0], lng: center[1] }} onLocationPicked={handleLocationPicked} />
+          </div>
+          <div className="pointer-events-auto mt-2.5 flex gap-2 lg:mt-3">
+            <ChipToggle
+              selected={intent === "charge"}
+              onClick={() => toggleIntent("charge")}
+              className={cn(
+                "select-none shadow-md shadow-black/10",
+                intent === "charge" ? "border-primary bg-primary text-primary-foreground" : "bg-card",
+              )}
+            >
+              <Zap className="size-[15px]" aria-hidden="true" />
+              Charge
+            </ChipToggle>
+            <ChipToggle
+              selected={intent === "park"}
+              onClick={() => toggleIntent("park")}
+              className={cn(
+                "select-none shadow-md shadow-black/10",
+                intent === "park" ? "border-primary bg-primary text-primary-foreground" : "bg-card",
+              )}
+            >
+              <Car className="size-[15px]" aria-hidden="true" />
+              Park
+            </ChipToggle>
+          </div>
+        </div>
+
+        <div className="pointer-events-auto contents lg:hidden">
+          <MapBottomSheet header={<p className="px-4 pb-2.5 text-sm font-medium text-muted-foreground">{countLabel}</p>}>
+            {renderList("mobile")}
+          </MapBottomSheet>
+        </div>
+
+        <div className="hidden lg:block lg:flex-1 lg:overflow-y-auto lg:px-8 lg:pb-8">
+          <p className="pb-3 text-sm font-medium text-muted-foreground">{countLabel}</p>
+          {renderList("desktop")}
+        </div>
+      </div>
+    </section>
+  );
+}

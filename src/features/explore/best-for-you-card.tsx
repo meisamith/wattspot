@@ -12,24 +12,30 @@ import { PricePin } from "@/components/shared/price-pin";
 import { AvailableDot } from "@/components/shared/available-dot";
 import { formatDistance, walkingMinutes, isWalkable, distanceKm } from "@/lib/geo";
 import { vehicleFitsSpot, type VehicleProfile } from "@/lib/vehicles";
+import { getISTParts } from "@/lib/datetime";
 import { createBookingAction } from "@/features/booking/actions";
 import { windowsForDay, findFirstAvailableSlot, MIN_BOOKING_HOURS } from "@/features/booking/availability";
 import { availableUntilLabel, type ExploreSpot } from "./queries";
 
 // Picks a 1-hour slot starting now (rounded to the next 30 minutes) within
 // today's availability window — the server re-validates everything (it may
-// reject with "slot_taken" if someone else just grabbed it).
+// reject with "slot_taken" if someone else just grabbed it). Availability
+// windows and the dateKey the server expects are both IST wall-clock, so
+// "now" has to be computed in IST too (getISTParts), never the device's
+// local getHours()/getDay() — otherwise a device set to a different
+// timezone would quick-book the wrong actual time (and sometimes the wrong
+// calendar day).
 function computeQuickSlot(spot: ExploreSpot, now: Date): { dateKey: string; start: string; end: string } | null {
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const parts = getISTParts(now);
+  const nowMinutes = parts.hour * 60 + parts.minute;
   const roundedMinutes = Math.ceil(nowMinutes / 30) * 30;
-  const windows = windowsForDay(spot.availability, now.getDay());
+  const windows = windowsForDay(spot.availability, parts.dayOfWeek);
   const slot = findFirstAvailableSlot(windows, [], MIN_BOOKING_HOURS * 60, roundedMinutes);
   if (!slot) return null;
 
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return { dateKey: `${year}-${month}-${day}`, start: slot.start, end: slot.end };
+  const month = String(parts.month).padStart(2, "0");
+  const day = String(parts.day).padStart(2, "0");
+  return { dateKey: `${parts.year}-${month}-${day}`, start: slot.start, end: slot.end };
 }
 
 export function BestForYouCard({

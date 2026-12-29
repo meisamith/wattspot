@@ -118,8 +118,17 @@ export default function ExploreMap({
     boundsChangedSignificantly(liveBounds, lastQueriedBounds);
 
   return (
-    <div className="relative size-full">
-      <MapContainer center={center} zoom={zoom} className="isolate size-full" zoomControl={false}>
+    <div className="relative size-full select-none">
+      <MapContainer
+        center={center}
+        zoom={zoom}
+        className="isolate size-full"
+        zoomControl={false}
+        dragging
+        scrollWheelZoom
+        doubleClickZoom
+        touchZoom
+      >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

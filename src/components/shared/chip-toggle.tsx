@@ -17,7 +17,7 @@ export function ChipToggle({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors",
+        "inline-flex min-h-11 select-none items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors",
         selected
           ? "border-primary bg-primary/10 text-primary"
           : "border-border bg-background text-foreground hover:bg-muted",

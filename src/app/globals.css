@@ -7,13 +7,15 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* These point at the next/font CSS variables set on <html> in
-     src/app/layout.tsx (Inter for body/UI, Plus Jakarta Sans for
-     headings/display) — `@theme inline` keeps them as a live reference
-     rather than baking in a value, which is required for next/font to work. */
+  /* One typeface everywhere (Geist, set on <html> in src/app/layout.tsx) —
+     `--font-display`/`--font-heading` are aliases, not a second font, kept
+     only because a few shadcn components (card/dialog/sheet/alert-dialog
+     titles) use the `font-heading` utility class. `@theme inline` keeps
+     `--font-sans` as a live reference rather than baking in a value, which
+     is required for next/font to work. */
   --font-sans: var(--font-sans);
-  --font-display: var(--font-display);
-  --font-heading: var(--font-display);
+  --font-display: var(--font-sans);
+  --font-heading: var(--font-sans);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
@@ -23,19 +25,23 @@
   --color-accent-bright: var(--accent-bright);
 
   /* Type scale — fluid between a 390px and 1280px viewport. Headings get
-     tight tracking/leading; body/small/caption stay loose for readability. */
-  --text-display: clamp(2.5rem, 1.84rem + 2.7vw, 4rem);
+     tight tracking/leading; body/small/caption stay loose for readability.
+     Mobile-end sizes were trimmed down a step from the original scale —
+     a 40px display headline read oversized stacked against 32px h1s on a
+     390px phone; this keeps the same desktop ceiling with calmer mobile
+     floors (display 34px, h1 28px, h2 22px, h3 19px). */
+  --text-display: clamp(2.125rem, 1.52rem + 2.47vw, 3.5rem);
   --text-display--line-height: 1.1;
   --text-display--letter-spacing: -0.02em;
-  --text-h1: clamp(2rem, 1.67rem + 1.35vw, 2.75rem);
-  --text-h1--line-height: 1.1;
+  --text-h1: clamp(1.75rem, 1.42rem + 1.35vw, 2.5rem);
+  --text-h1--line-height: 1.15;
   --text-h1--letter-spacing: -0.02em;
-  --text-h2: clamp(1.5rem, 1.28rem + 0.9vw, 2rem);
-  --text-h2--line-height: 1.1;
+  --text-h2: clamp(1.375rem, 1.16rem + 0.9vw, 1.875rem);
+  --text-h2--line-height: 1.2;
   --text-h2--letter-spacing: -0.02em;
-  --text-h3: clamp(1.25rem, 1.14rem + 0.45vw, 1.5rem);
-  --text-h3--line-height: 1.1;
-  --text-h3--letter-spacing: -0.02em;
+  --text-h3: clamp(1.1875rem, 1.1rem + 0.34vw, 1.375rem);
+  --text-h3--line-height: 1.25;
+  --text-h3--letter-spacing: -0.01em;
   --text-h4: 1.125rem;
   --text-h4--line-height: 1.2;
   --text-h4--letter-spacing: -0.01em;
@@ -187,16 +193,24 @@
   }
   body {
     @apply bg-background text-foreground leading-relaxed;
+    /* The page body must never scroll horizontally (see CLAUDE.md) — any
+       wide child (an un-contained table, a fixed-width element) should
+       scroll inside its own overflow-x: auto container instead. Without
+       this, one stray overflowing element lets mobile Safari/Chrome treat
+       the whole page as wider than the viewport, which also squashes any
+       position: fixed overlay sized to "100vw" — including Razorpay's
+       checkout iframe — into that same oversized layout width. */
+    overflow-x: hidden;
   }
   html {
     @apply font-sans;
+    overflow-x: hidden;
   }
   h1,
   h2,
   h3,
   h4 {
-    font-family: var(--font-display);
-    line-height: 1.1;
+    line-height: 1.15;
     letter-spacing: -0.02em;
   }
   p {

@@ -7,6 +7,7 @@ import { computeBookingPrice, rupeesToPaise } from "@/lib/money";
 import { getISTParts } from "@/lib/datetime";
 import { checkRateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import { safeDbErrorMessage } from "@/lib/safe-error";
+import { formatDuration } from "@/lib/time-format";
 import { createBookingSchema, type CreateBookingInput } from "./schemas";
 import {
   windowsForDay,
@@ -92,7 +93,9 @@ export async function createBookingAction(
 
   if (endMin <= startMin) return fail("End time must be after start time.");
   if (hours < MIN_BOOKING_HOURS || hours > MAX_BOOKING_HOURS) {
-    return fail(`Bookings must be between ${MIN_BOOKING_HOURS} and ${MAX_BOOKING_HOURS} hours.`);
+    return fail(
+      `Bookings must be between ${formatDuration(MIN_BOOKING_HOURS)} and ${formatDuration(MAX_BOOKING_HOURS)}.`,
+    );
   }
 
   const startAt = istWallTimeToDate(dateKey, startTime);

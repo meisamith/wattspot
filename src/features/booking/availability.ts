@@ -3,8 +3,8 @@ import type { AvailabilityRow, VehicleType } from "@/types/database";
 
 export type AvailabilityWindow = { start: string; end: string };
 
-const DURATION_STEP_MINUTES = 30;
-export const MIN_BOOKING_HOURS = 1;
+export const DURATION_STEP_MINUTES = 30;
+export const MIN_BOOKING_HOURS = 0.5;
 export const MAX_BOOKING_HOURS = 12;
 
 function pad(n: number): string {
@@ -40,7 +40,8 @@ export function minutesToTime(totalMinutes: number): string {
   return `${pad(h)}:${pad(m)}`;
 }
 
-// 30-minute-step start-time options within the day's availability windows.
+// 30-minute-step start-time ("Arrive") options within the day's availability
+// windows — any slot that leaves room for at least the minimum booking length.
 export function generateStartTimeOptions(windows: AvailabilityWindow[]): string[] {
   const options: string[] = [];
   for (const w of windows) {
@@ -48,6 +49,22 @@ export function generateStartTimeOptions(windows: AvailabilityWindow[]): string[
     for (let t = timeToMinutes(w.start); t + MIN_BOOKING_HOURS * 60 <= endMin; t += DURATION_STEP_MINUTES) {
       options.push(minutesToTime(t));
     }
+  }
+  return options;
+}
+
+// 30-minute-step end-time ("Leave") options after `arriveTime`, bounded by
+// the availability window containing it and by MAX_BOOKING_HOURS. Always
+// starts at arriveTime + the minimum booking length.
+export function generateEndTimeOptions(windows: AvailabilityWindow[], arriveTime: string): string[] {
+  const arriveMin = timeToMinutes(arriveTime);
+  const window = windows.find((w) => timeToMinutes(w.start) <= arriveMin && arriveMin < timeToMinutes(w.end));
+  if (!window) return [];
+
+  const latestEnd = Math.min(timeToMinutes(window.end), arriveMin + MAX_BOOKING_HOURS * 60);
+  const options: string[] = [];
+  for (let t = arriveMin + MIN_BOOKING_HOURS * 60; t <= latestEnd; t += DURATION_STEP_MINUTES) {
+    options.push(minutesToTime(t));
   }
   return options;
 }
@@ -88,14 +105,6 @@ export function istWallTimeToDate(dateKey: string, time: string): Date {
   const utcMs = Date.UTC(year, month - 1, day, hour, minute) - (5 * 60 + 30) * 60 * 1000;
   return new Date(utcMs);
 }
-
-export const DURATION_PRESETS: { label: string; hours: number | "full" }[] = [
-  { label: "1 hr", hours: 1 },
-  { label: "2 hrs", hours: 2 },
-  { label: "3 hrs", hours: 3 },
-  { label: "4 hrs", hours: 4 },
-  { label: "Full day", hours: "full" },
-];
 
 export function vehicleOptionsFor(spotVehicleTypes: VehicleType[]): VehicleType[] {
   return spotVehicleTypes;

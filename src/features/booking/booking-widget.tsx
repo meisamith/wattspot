@@ -6,21 +6,21 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Bike, Car, ShieldCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Slider } from "@/components/ui/slider";
+import { WheelPicker, type WheelOption } from "@/components/shared/wheel-picker";
 import { ChipToggle } from "@/components/shared/chip-toggle";
 import { CoachPill } from "@/components/shared/coach-pill";
 import { AsyncButton, type AsyncButtonStatus } from "@/components/shared/async-button";
 import { VEHICLE_OPTIONS } from "@/lib/spot-options";
 import { estimateChargeAddedKm, type VehicleProfile } from "@/lib/vehicles";
-import { formatTime12h } from "@/lib/time-format";
+import { formatTime12h, formatDuration } from "@/lib/time-format";
 import { computeBookingPrice, formatRupees } from "@/lib/money";
 import { createBookingAction } from "./actions";
 import {
   buildNext30Days,
   windowsForDay,
   generateStartTimeOptions,
+  generateEndTimeOptions,
   timeToMinutes,
-  minutesToTime,
   overlapsAny,
   bookingToDayRange,
   nowMinutesIfToday,
@@ -55,8 +55,8 @@ export function BookingWidget({
   const knowsVehicle = !!viewerVehicle && spot.vehicle_types.includes(viewerVehicle.category);
 
   const [dateKey, setDateKey] = useState<string | null>(null);
-  const [startTime, setStartTime] = useState<string | null>(null);
-  const [durationHours, setDurationHours] = useState(MIN_BOOKING_HOURS);
+  const [arriveTime, setArriveTime] = useState<string | null>(null);
+  const [leaveTime, setLeaveTime] = useState<string | null>(null);
   const [vehicleType, setVehicleType] = useState<VehicleType | null>(
     knowsVehicle && viewerVehicle ? viewerVehicle.category : spot.vehicle_types.length === 1 ? spot.vehicle_types[0] : null,
   );
@@ -77,11 +77,8 @@ export function BookingWidget({
     const e = searchParams.get("end");
     const v = searchParams.get("vehicle");
     if (d) setDateKey(d);
-    if (s) setStartTime(s);
-    if (s && e) {
-      const restoredHours = (timeToMinutes(e) - timeToMinutes(s)) / 60;
-      if (restoredHours > 0) setDurationHours(restoredHours);
-    }
+    if (s) setArriveTime(s);
+    if (e) setLeaveTime(e);
     if (v) setVehicleType(v as VehicleType);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -101,55 +98,104 @@ export function BookingWidget({
     [dateKey, bookedRanges],
   );
 
-  const startOptions = useMemo(() => generateStartTimeOptions(windows), [windows]);
   const nowMinutes = dateKey ? nowMinutesIfToday(dateKey) : null;
 
-  function startBlockReason(start: string): string | null {
-    const startMin = timeToMinutes(start);
-    if (nowMinutes !== null && startMin < nowMinutes) return "This time has already passed";
-    if (overlapsAny(dayBookedRanges, startMin, startMin + MIN_BOOKING_HOURS * 60)) return "Already booked";
-    return null;
+  const arriveOptions = useMemo(() => generateStartTimeOptions(windows), [windows]);
+  const arriveWheelOptions: WheelOption[] = useMemo(
+    () =>
+      arriveOptions.map((t) => {
+        const startMin = timeToMinutes(t);
+        const blocked =
+          (nowMinutes !== null && startMin < nowMinutes) ||
+          overlapsAny(dayBookedRanges, startMin, startMin + MIN_BOOKING_HOURS * 60);
+        return { value: t, label: formatTime12h(t), disabled: blocked };
+      }),
+    [arriveOptions, nowMinutes, dayBookedRanges],
+  );
+  const allArriveBlocked = arriveWheelOptions.length > 0 && arriveWheelOptions.every((o) => o.disabled);
+
+  const leaveOptions = useMemo(
+    () => (arriveTime ? generateEndTimeOptions(windows, arriveTime) : []),
+    [windows, arriveTime],
+  );
+  const leaveWheelOptions: WheelOption[] = useMemo(
+    () =>
+      arriveTime
+        ? leaveOptions.map((t) => ({
+            value: t,
+            label: formatTime12h(t),
+            disabled: overlapsAny(dayBookedRanges, timeToMinutes(arriveTime), timeToMinutes(t)),
+          }))
+        : [],
+    [leaveOptions, dayBookedRanges, arriveTime],
+  );
+
+  // Pick a sensible Arrive the moment a day's options are known — a wheel
+  // always shows a value, unlike a blank "Select" dropdown — and default
+  // Leave to the minimum 30-minute booking from there.
+  useEffect(() => {
+    if (arriveTime !== null || arriveWheelOptions.length === 0) return;
+    const firstArrive = (arriveWheelOptions.find((o) => !o.disabled) ?? arriveWheelOptions[0]).value;
+    setArriveTime(firstArrive);
+    const firstLeave = generateEndTimeOptions(windows, firstArrive).find(
+      (t) => !overlapsAny(dayBookedRanges, timeToMinutes(firstArrive), timeToMinutes(t)),
+    );
+    setLeaveTime(firstLeave ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arriveTime, arriveWheelOptions]);
+
+  // Moving Arrive keeps the current booking *length* rather than resetting
+  // it to the minimum — Leave slides along by the same amount, snapping to
+  // the nearest still-valid option if that exact length no longer fits.
+  function handleArriveChange(next: string) {
+    const previousDurationMin =
+      arriveTime && leaveTime ? timeToMinutes(leaveTime) - timeToMinutes(arriveTime) : MIN_BOOKING_HOURS * 60;
+    setArriveTime(next);
+
+    const candidates = generateEndTimeOptions(windows, next).map((t) => ({
+      value: t,
+      disabled: overlapsAny(dayBookedRanges, timeToMinutes(next), timeToMinutes(t)),
+    }));
+    if (candidates.length === 0) {
+      setLeaveTime(null);
+      return;
+    }
+    const desiredMin = timeToMinutes(next) + previousDurationMin;
+    const enabled = candidates.filter((o) => !o.disabled);
+    const pool = enabled.length > 0 ? enabled : candidates;
+    const closest = pool.reduce((best, opt) =>
+      Math.abs(timeToMinutes(opt.value) - desiredMin) < Math.abs(timeToMinutes(best.value) - desiredMin)
+        ? opt
+        : best,
+    );
+    setLeaveTime(closest.value);
   }
 
-  const windowEndMin = windows.length > 0 ? Math.max(...windows.map((w) => timeToMinutes(w.end))) : 0;
-
-  // How long the slider can go: capped by the host's hours, the business
-  // rule max, and whichever booked slot comes next after this start time.
-  const maxDurationHours = useMemo(() => {
-    if (!startTime) return MAX_BOOKING_HOURS;
-    const startMin = timeToMinutes(startTime);
-    const laterStarts = dayBookedRanges.filter((r) => r.startMin >= startMin).map((r) => r.startMin);
-    const nextConflictMinutes = laterStarts.length > 0 ? Math.min(...laterStarts) - startMin : Infinity;
-    const minutesCap = Math.min(MAX_BOOKING_HOURS * 60, windowEndMin - startMin, nextConflictMinutes);
-    return Math.max(MIN_BOOKING_HOURS, Math.floor(minutesCap / 60));
-  }, [startTime, windowEndMin, dayBookedRanges]);
-
-  const hours = startTime ? Math.min(durationHours, maxDurationHours) : 0;
-  const endTime = startTime ? minutesToTime(timeToMinutes(startTime) + hours * 60) : null;
+  const hours = arriveTime && leaveTime ? (timeToMinutes(leaveTime) - timeToMinutes(arriveTime)) / 60 : 0;
 
   function handleDatePick(key: string) {
     setDateKey(key);
-    setStartTime(null);
-    setDurationHours(MIN_BOOKING_HOURS);
+    setArriveTime(null);
+    setLeaveTime(null);
   }
 
   const canSubmit =
     !!dateKey &&
-    !!startTime &&
-    !!endTime &&
+    !!arriveTime &&
+    !!leaveTime &&
     hours >= MIN_BOOKING_HOURS &&
     hours <= MAX_BOOKING_HOURS &&
     !!vehicleType &&
     (!needsConnector || !!connectorType);
 
   async function handleReserve() {
-    if (!dateKey || !startTime || !endTime || !vehicleType) return;
+    if (!dateKey || !arriveTime || !leaveTime || !vehicleType) return;
 
     if (!currentUserId) {
       const params = new URLSearchParams({
         date: dateKey,
-        start: startTime,
-        end: endTime,
+        start: arriveTime,
+        end: leaveTime,
         vehicle: vehicleType,
         ...(connectorType ? { connector: connectorType } : {}),
       });
@@ -162,8 +208,8 @@ export function BookingWidget({
     const result = await createBookingAction({
       spotId: spot.id,
       dateKey,
-      startTime,
-      endTime,
+      startTime: arriveTime,
+      endTime: leaveTime,
       vehicleType,
       connectorType: needsConnector ? connectorType : null,
     });
@@ -174,8 +220,8 @@ export function BookingWidget({
         description: result.error,
       });
       if (result.code === "slot_taken") {
-        setStartTime(null);
-        setDurationHours(MIN_BOOKING_HOURS);
+        setArriveTime(null);
+        setLeaveTime(null);
         router.refresh();
       }
       return;
@@ -233,59 +279,46 @@ export function BookingWidget({
         </div>
 
         {selectedDay ? (
-          <>
-            <div className="space-y-1.5">
-              <label htmlFor="start-time" className="text-sm font-medium text-foreground">
-                Start time
-              </label>
-              <select
-                id="start-time"
-                className="h-11 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                value={startTime ?? ""}
-                onChange={(e) => {
-                  setStartTime(e.target.value || null);
-                  setDurationHours(MIN_BOOKING_HOURS);
-                }}
-              >
-                <option value="" disabled>
-                  Select
-                </option>
-                {startOptions.map((t) => {
-                  const reason = startBlockReason(t);
-                  return (
-                    <option key={t} value={t} disabled={!!reason} title={reason ?? undefined}>
-                      {formatTime12h(t)}
-                      {reason === "Already booked" ? " (booked)" : reason ? " (past)" : ""}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-
-            {startTime && endTime ? (
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-foreground">Duration</p>
-                  <p className="text-sm text-muted-foreground">
-                    {hours} hr{hours !== 1 ? "s" : ""}
-                  </p>
+          allArriveBlocked ? (
+            <p className="rounded-lg bg-muted px-3 py-2.5 text-sm text-muted-foreground">
+              No times left today — try another date.
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <p className="text-center text-sm font-medium text-foreground">Arrive</p>
+                  <WheelPicker
+                    ariaLabel="Arrival time"
+                    options={arriveWheelOptions}
+                    value={arriveTime ?? arriveWheelOptions[0]?.value ?? ""}
+                    onChange={handleArriveChange}
+                  />
                 </div>
-                <Slider
-                  value={[hours]}
-                  min={MIN_BOOKING_HOURS}
-                  max={maxDurationHours}
-                  step={1}
-                  disabled={maxDurationHours <= MIN_BOOKING_HOURS}
-                  onValueChange={([v]) => setDurationHours(v)}
-                  aria-label="Booking duration in hours"
-                />
-                <p className="text-lg font-semibold tabular-nums text-foreground">
-                  You&apos;ll be done by {formatTime12h(endTime)} · ₹
-                  {formatRupees(computeBookingPrice(spot.price_per_hour, hours).total)}
-                </p>
+                <div className="space-y-1.5">
+                  <p className="text-center text-sm font-medium text-foreground">Leave</p>
+                  {arriveTime && leaveWheelOptions.length > 0 ? (
+                    <WheelPicker
+                      ariaLabel="Departure time"
+                      options={leaveWheelOptions}
+                      value={leaveTime ?? leaveWheelOptions[0].value}
+                      onChange={setLeaveTime}
+                    />
+                  ) : (
+                    <div className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">
+                      Pick Arrive first
+                    </div>
+                  )}
+                </div>
               </div>
-            ) : null}
-          </>
+
+              {hours > 0 ? (
+                <p className="text-center text-lg font-semibold tabular-nums text-foreground">
+                  {formatDuration(hours)} · ₹{formatRupees(computeBookingPrice(spot.price_per_hour, hours).total)}
+                </p>
+              ) : null}
+            </>
+          )
         ) : null}
 
         {knowsVehicle && viewerVehicle ? (
@@ -327,7 +360,7 @@ export function BookingWidget({
               const addedKm = estimateChargeAddedKm(viewerVehicle, spot, hours);
               return addedKm ? (
                 <p className="text-sm text-muted-foreground">
-                  {hours === 1 ? "1 hour" : `${hours} hours`} here adds about{" "}
+                  {formatDuration(hours)} here adds about{" "}
                   <span className="font-medium text-foreground">{addedKm} km</span> (approx)
                 </p>
               ) : null;

@@ -9,7 +9,7 @@ export default function NotFound() {
       <div className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <MapPinOff className="size-6" aria-hidden="true" />
       </div>
-      <h1 className="text-2xl font-semibold text-foreground">This spot isn&apos;t available</h1>
+      <h1 className="text-h2 font-semibold text-foreground">This spot isn&apos;t available</h1>
       <p className="max-w-sm text-muted-foreground">
         It may have been removed or paused by the host. Let&apos;s find you another one.
       </p>

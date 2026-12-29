@@ -22,7 +22,7 @@ export default function GlobalError({
       <div className="flex size-14 items-center justify-center rounded-full bg-danger/10 text-danger">
         <TriangleAlert className="size-6" aria-hidden="true" />
       </div>
-      <h1 className="text-2xl font-semibold text-foreground">This page hit a snag</h1>
+      <h1 className="text-h2 font-semibold text-foreground">This page hit a snag</h1>
       <p className="max-w-sm text-muted-foreground">
         This one&apos;s on us — try again. If it keeps happening, let us know from the feedback
         button.

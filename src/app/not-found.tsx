@@ -9,7 +9,7 @@ export default function NotFound() {
       <div className="flex size-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <Compass className="size-6" aria-hidden="true" />
       </div>
-      <h1 className="text-2xl font-semibold text-foreground">Page not found</h1>
+      <h1 className="text-h2 font-semibold text-foreground">Page not found</h1>
       <p className="max-w-sm text-muted-foreground">
         That page doesn&apos;t exist, or it may have moved. Let&apos;s get you back on track.
       </p>

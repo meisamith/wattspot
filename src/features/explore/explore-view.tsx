@@ -4,11 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Map as MapIcon, List as ListIcon, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CoachPill } from "@/components/shared/coach-pill";
-import { useMediaQuery } from "@/lib/use-media-query";
+import { MapBottomSheet } from "@/components/shared/map-bottom-sheet";
 import { TRANSITION } from "@/lib/motion";
 import { distanceKm, type LatLngBounds } from "@/lib/geo";
 import { ExploreSearchBar } from "./search-bar";
@@ -16,7 +13,6 @@ import { ExploreFiltersBar } from "./filters-bar";
 import { ActiveFilterChips } from "./active-filter-chips";
 import { SortSelect } from "./sort-select";
 import { ExploreSpotList, type NearestAlternative } from "./spot-list";
-import { ExploreSpotCard } from "./spot-card";
 import { fetchSpotsInBounds, type ExploreSpot } from "./queries";
 import { parseFilters, filtersToSearchParams, countActiveFilters } from "./url-filters";
 import { DEFAULT_FILTERS, type ExploreFilters } from "./types";
@@ -52,7 +48,6 @@ export function ExploreView({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const isDesktop = useMediaQuery("(min-width: 1024px)");
 
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
   const activeCount = countActiveFilters(filters);
@@ -85,7 +80,6 @@ export function ExploreView({
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [mobileView, setMobileView] = useState<"map" | "list">("list");
 
   // Guards against out-of-order responses: if an older request (e.g. the
   // initial unfiltered load) resolves after a newer one (e.g. after the user
@@ -283,12 +277,30 @@ export function ExploreView({
     refetch(boxAround(nearestAlternative.lat, nearestAlternative.lng));
   }
 
-  const selectedSpot = spots.find((s) => s.id === selectedId) ?? null;
+  const listContent = (
+    <ExploreSpotList
+      spots={spots}
+      loading={loading}
+      error={error}
+      onRetry={() => lastQueriedBounds && refetch(lastQueriedBounds)}
+      onClearFilters={clearAllFilters}
+      onZoomOut={handleZoomOut}
+      filters={filters}
+      selectedId={selectedId}
+      onSelect={setSelectedId}
+      onHover={setHoveredId}
+      userLocation={userLocation}
+      sort={filters.sort}
+      viewerVehicle={viewerVehicle}
+      nearestAlternative={nearestAlternative}
+      onViewAlternative={handleViewAlternative}
+    />
+  );
 
   return (
-    <div className="flex h-[calc(100svh-4rem)] flex-col">
+    <div className="flex h-[calc(100svh-4rem)] flex-col overflow-hidden">
       <div className="space-y-3 border-b border-border bg-background px-4 py-3 sm:px-6">
-        <ExploreSearchBar onLocationPicked={handleLocationPicked} />
+        <ExploreSearchBar center={{ lat: center[0], lng: center[1] }} onLocationPicked={handleLocationPicked} />
         <div className="flex items-center justify-between gap-2">
           <ExploreFiltersBar
             filters={filters}
@@ -341,36 +353,9 @@ export function ExploreView({
       </div>
 
       <div className="relative flex-1 overflow-hidden lg:grid lg:grid-cols-[minmax(360px,420px)_1fr]">
-        <div
-          className={`overflow-y-auto p-4 sm:p-6 lg:block ${mobileView === "list" ? "block" : "hidden"}`}
-        >
-          <ExploreSpotList
-            spots={spots}
-            loading={loading}
-            error={error}
-            onRetry={() => lastQueriedBounds && refetch(lastQueriedBounds)}
-            onClearFilters={clearAllFilters}
-            onZoomOut={handleZoomOut}
-            filters={filters}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            onHover={setHoveredId}
-            userLocation={userLocation}
-            sort={filters.sort}
-            viewerVehicle={viewerVehicle}
-            nearestAlternative={nearestAlternative}
-            onViewAlternative={handleViewAlternative}
-          />
-        </div>
+        <div className="hidden overflow-y-auto p-4 sm:p-6 lg:block">{listContent}</div>
 
-        <div className={`relative lg:block ${mobileView === "map" ? "block" : "hidden"}`}>
-          <CoachPill
-            id="explore-tap-pin"
-            text="Tap a pin to preview a spot"
-            active={isDesktop || mobileView === "map"}
-            dismissOn={selectedId}
-            className="absolute top-3 left-3 z-[1000]"
-          />
+        <div className="relative size-full">
           <ExploreMap
             spots={spots}
             selectedId={selectedId}
@@ -385,58 +370,34 @@ export function ExploreView({
             onInitialBounds={handleInitialBounds}
             userLocation={userLocation}
           />
+        </div>
 
-          {mobileView === "map" && selectedSpot ? (
-            <div className="absolute inset-x-3 bottom-20 z-[1001] lg:hidden">
-              <div className="relative rounded-xl bg-background shadow-lg ring-1 ring-foreground/10">
-                <button
-                  type="button"
-                  onClick={() => setSelectedId(null)}
-                  aria-label="Close spot preview"
-                  className="absolute top-2 right-2 z-10 flex size-7 items-center justify-center rounded-full bg-background/90 shadow-sm"
-                >
-                  <X className="size-4" />
-                </button>
-                <ExploreSpotCard
-                  spot={selectedSpot}
-                  distanceKm={
-                    userLocation
-                      ? distanceKm(userLocation.lat, userLocation.lng, selectedSpot.lat, selectedSpot.lng)
-                      : null
-                  }
-                  selected
-                  onSelect={() => setSelectedId(selectedSpot.id)}
-                  onHoverChange={() => undefined}
-                  viewerVehicle={viewerVehicle}
-                />
-              </div>
-            </div>
-          ) : null}
+        {/* Mobile: the map stays visible underneath, Google-Maps-style — a
+            draggable sheet (peek/half/full) holds the same list as the
+            desktop column, instead of a separate full-screen "list" mode. */}
+        <div className="contents lg:hidden">
+          <MapBottomSheet
+            header={
+              <AnimatePresence mode="wait">
+                {!loading && !error ? (
+                  <motion.p
+                    key={spots.length}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={TRANSITION.fast}
+                    className="px-4 pb-2 text-sm font-medium text-muted-foreground"
+                  >
+                    {spots.length} spot{spots.length === 1 ? "" : "s"} found
+                  </motion.p>
+                ) : null}
+              </AnimatePresence>
+            }
+          >
+            <div className="px-4">{listContent}</div>
+          </MapBottomSheet>
         </div>
       </div>
-
-      <CoachPill
-        id="explore-map-list-switch"
-        text="Switch between map and list"
-        active={!isDesktop}
-        dismissOn={mobileView}
-        className="fixed bottom-32 left-1/2 z-[1000] -translate-x-1/2 lg:hidden"
-      />
-      <Button
-        size="lg"
-        onClick={() => setMobileView((v) => (v === "map" ? "list" : "map"))}
-        className="fixed bottom-20 left-1/2 z-[1000] -translate-x-1/2 gap-1.5 rounded-full shadow-lg lg:hidden"
-      >
-        {mobileView === "map" ? (
-          <>
-            <ListIcon className="size-4" /> List
-          </>
-        ) : (
-          <>
-            <MapIcon className="size-4" /> Map
-          </>
-        )}
-      </Button>
     </div>
   );
 }

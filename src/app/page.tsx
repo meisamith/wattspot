@@ -3,42 +3,15 @@ import Link from "next/link";
 import { Container } from "@/components/shared/container";
 import { Separator } from "@/components/ui/separator";
 import { FeaturedSpotCardSkeleton } from "@/components/shared/skeletons";
-import { HeroSearch } from "@/features/landing/hero-search";
+import { HomeExplore } from "@/features/landing/home-explore";
 import { TrustStrip } from "@/features/landing/trust-strip";
 import { HowItWorks } from "@/features/landing/how-it-works";
 import { FeaturedSpots } from "@/features/landing/featured-spots";
 import { EarningsEstimator } from "@/features/landing/earnings-estimator";
 import { LandingFaq } from "@/features/landing/faq";
 import { getFeaturedSpots } from "@/features/landing/queries";
-import { getDriverBookings } from "@/features/booking/queries";
-import { TripCard } from "@/features/booking/trip-card";
-import { getExtendEligibility } from "@/features/booking/trip";
+import { getActiveTripForPill } from "@/features/booking/active-trip";
 import { createClient } from "@/lib/supabase/server";
-
-async function ActiveTripBanner() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const bookings = await getDriverBookings(user.id);
-  const now = new Date();
-  const activeTrip = bookings
-    .filter((b) => b.status === "confirmed" && new Date(b.end_at).getTime() > now.getTime())
-    .sort((a, b) => new Date(a.start_at).getTime() - new Date(b.start_at).getTime())[0];
-  if (!activeTrip) return null;
-
-  const canExtend = !!(await getExtendEligibility(supabase, activeTrip));
-
-  return (
-    <section className="pt-6">
-      <Container>
-        <TripCard booking={activeTrip} canExtend={canExtend} />
-      </Container>
-    </section>
-  );
-}
 
 async function FeaturedSpotsSection() {
   const spots = await getFeaturedSpots();
@@ -62,29 +35,19 @@ async function FeaturedSpotsSection() {
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const activeTrip = user ? await getActiveTripForPill(supabase, user.id) : null;
+
   return (
     <div>
-      <Suspense fallback={null}>
-        <ActiveTripBanner />
-      </Suspense>
-
-      <section className="py-14 sm:py-20">
-        <Container className="flex flex-col items-center gap-10 text-center lg:flex-row lg:text-left">
-          <div className="max-w-xl lg:flex-1">
-            <h1 className="text-display font-semibold tracking-tight text-foreground text-balance">
-              Parking and EV charging, from people nearby.
-            </h1>
-            <p className="mt-4 text-lg text-muted-foreground text-balance">
-              Book a driveway, office spot or home charger by the hour in Mysuru
-              and Bengaluru — pay online, no calls needed.
-            </p>
-          </div>
-          <div className="flex w-full justify-center lg:flex-1 lg:justify-end">
-            <HeroSearch />
-          </div>
-        </Container>
-      </section>
+      <HomeExplore
+        activeTrip={activeTrip?.booking ?? null}
+        canExtend={activeTrip?.canExtend ?? false}
+      />
 
       <section className="border-y border-border bg-muted/40 py-6">
         <Container>
