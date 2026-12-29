@@ -80,7 +80,7 @@ export function FeedbackButton() {
     >
       <DialogTrigger asChild>
         <Button
-          className="fixed right-4 bottom-4 z-40 h-11 gap-1.5 rounded-full shadow-lg sm:right-6 sm:bottom-6"
+          className="fixed right-4 bottom-4 z-[5] h-11 gap-1.5 rounded-full shadow-lg sm:right-6 sm:bottom-6"
           aria-label="Give feedback"
         >
           <MessageCircleHeart className="size-4" aria-hidden="true" />

@@ -1,7 +1,11 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AtSign, Globe, MessageCircle } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Container } from "@/components/shared/container";
+import { cn } from "@/lib/utils";
 
 const SOCIALS = [
   { icon: AtSign, label: "Instagram" },
@@ -34,8 +38,14 @@ const columns = [
 ];
 
 export function Footer() {
+  const pathname = usePathname();
+  // The home page is one fixed, non-scrolling screen on mobile (the map
+  // fills it) — the footer would never be reachable there anyway, so it's
+  // desktop-only on that one route instead of adding dead space below the map.
+  const isHome = pathname === "/";
+
   return (
-    <footer className="border-t border-border bg-muted/40">
+    <footer className={cn("border-t border-border bg-muted/40", isHome && "hidden lg:block")}>
       <Container className="flex flex-col gap-8 py-10 sm:py-12">
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
           <div className="col-span-2 space-y-3 sm:col-span-1">

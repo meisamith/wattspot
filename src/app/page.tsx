@@ -49,61 +49,66 @@ export default async function Home() {
         canExtend={activeTrip?.canExtend ?? false}
       />
 
-      <section className="border-y border-border bg-muted/40 py-6">
-        <Container>
-          <TrustStrip />
-        </Container>
-      </section>
-
-      <section className="py-16 sm:py-20">
-        <Container>
-          <h2 className="mb-10 text-center text-h1 font-semibold tracking-tight text-foreground">
-            How it works
-          </h2>
-          <HowItWorks />
-        </Container>
-      </section>
-
-      <Suspense
-        fallback={
-          <Container className="py-16 sm:py-20">
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <FeaturedSpotCardSkeleton key={i} />
-              ))}
-            </div>
+      {/* The map is the whole mobile home screen — this marketing content
+          below it is desktop-only there, so the page never scrolls past
+          the fixed map on a phone. */}
+      <div className="hidden lg:block">
+        <section className="border-y border-border bg-muted/40 py-6">
+          <Container>
+            <TrustStrip />
           </Container>
-        }
-      >
-        <FeaturedSpotsSection />
-      </Suspense>
+        </section>
 
-      <section className="border-t border-border bg-muted/40 py-16 sm:py-20">
-        <Container className="grid gap-10 lg:grid-cols-2 lg:items-center">
-          <div>
-            <h2 className="text-h1 font-semibold tracking-tight text-foreground text-balance">
-              Have a spare spot or charger? Put it to work.
+        <section className="py-16 sm:py-20">
+          <Container>
+            <h2 className="mb-10 text-center text-h1 font-semibold tracking-tight text-foreground">
+              How it works
             </h2>
-            <p className="mt-4 text-muted-foreground text-balance">
-              List your driveway, gated parking, or home EV charger in minutes.
-              You set the price and the hours — WattSpot handles bookings and
-              payment.
-            </p>
-          </div>
-          <EarningsEstimator />
-        </Container>
-      </section>
+            <HowItWorks />
+          </Container>
+        </section>
 
-      <section className="py-16 sm:py-20">
-        <Container className="space-y-10">
-          <h2 className="text-center text-h1 font-semibold tracking-tight text-foreground">
-            Questions, answered
-          </h2>
-          <LandingFaq />
-        </Container>
-      </section>
+        <Suspense
+          fallback={
+            <Container className="py-16 sm:py-20">
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <FeaturedSpotCardSkeleton key={i} />
+                ))}
+              </div>
+            </Container>
+          }
+        >
+          <FeaturedSpotsSection />
+        </Suspense>
 
-      <Separator />
+        <section className="border-t border-border bg-muted/40 py-16 sm:py-20">
+          <Container className="grid gap-10 lg:grid-cols-2 lg:items-center">
+            <div>
+              <h2 className="text-h1 font-semibold tracking-tight text-foreground text-balance">
+                Have a spare spot or charger? Put it to work.
+              </h2>
+              <p className="mt-4 text-muted-foreground text-balance">
+                List your driveway, gated parking, or home EV charger in minutes.
+                You set the price and the hours — WattSpot handles bookings and
+                payment.
+              </p>
+            </div>
+            <EarningsEstimator />
+          </Container>
+        </section>
+
+        <section className="py-16 sm:py-20">
+          <Container className="space-y-10">
+            <h2 className="text-center text-h1 font-semibold tracking-tight text-foreground">
+              Questions, answered
+            </h2>
+            <LandingFaq />
+          </Container>
+        </section>
+
+        <Separator />
+      </div>
     </div>
   );
 }

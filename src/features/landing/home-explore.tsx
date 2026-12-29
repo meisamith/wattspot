@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ChipToggle } from "@/components/shared/chip-toggle";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
-import { MapBottomSheet } from "@/components/shared/map-bottom-sheet";
+import { MapBottomSheet, type SheetSnap } from "@/components/shared/map-bottom-sheet";
 import { ExploreSpotCardSkeleton, NearbySpotCardSkeleton } from "@/components/shared/skeletons";
 import { ExploreSpotCard } from "@/features/explore/spot-card";
 import { fetchSpotsInBounds, type ExploreSpot } from "@/features/explore/queries";
@@ -63,10 +63,27 @@ export function HomeExplore({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [nearestAlternative, setNearestAlternative] = useState<NearestAlternative | null>(null);
+  const [sheetSnap, setSheetSnap] = useState<SheetSnap>("half");
+  const [sectionHeight, setSectionHeight] = useState(0);
 
   const requestIdRef = useRef(0);
   const altRequestIdRef = useRef(0);
   const initialFetchDoneRef = useRef(false);
+  const sectionRef = useRef<HTMLElement>(null);
+
+  // Measure the section's own rendered height (not window.innerHeight) so
+  // the bottom sheet's peek/half/full targets are correct regardless of the
+  // sticky header above it or mobile browser chrome resizing the viewport —
+  // both of which make `100dvh` != `window.innerHeight`.
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setSectionHeight(entry.contentRect.height);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const filters = useMemo(() => {
     const types: SpotType[] =
@@ -194,13 +211,24 @@ export function HomeExplore({
     setIntent((current) => (current === value ? null : value));
   }
 
+  // Tapping a card both selects it (highlighting its pin) and pans the map
+  // to centre on it, without changing zoom.
+  function handleSelectSpot(spot: ExploreSpot) {
+    setSelectedId(spot.id);
+    setCenter([spot.lat, spot.lng]);
+    setFlyToken((t) => t + 1);
+  }
+
   const countLabel = loading ? "Finding spots…" : `${spots.length} spot${spots.length === 1 ? "" : "s"} near you`;
 
-  function renderList(variant: "mobile" | "desktop") {
+  // "row" — the horizontal swipeable cards shown at peek/half on mobile.
+  // "list" — the vertical scrolling list shown at full on mobile, and
+  // always on the desktop column.
+  function renderList(variant: "row" | "list") {
     if (error) {
       return (
         <ErrorState
-          className={variant === "mobile" ? "mx-4" : undefined}
+          className={variant === "row" ? "mx-4" : undefined}
           title="Couldn't load nearby spots"
           description={error}
           onRetry={() => lastQueriedBounds && refetch(lastQueriedBounds)}
@@ -209,7 +237,7 @@ export function HomeExplore({
     }
 
     if (loading && spots.length === 0) {
-      return variant === "mobile" ? (
+      return variant === "row" ? (
         <div className="flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {Array.from({ length: 3 }).map((_, i) => (
             <NearbySpotCardSkeleton key={i} />
@@ -227,7 +255,7 @@ export function HomeExplore({
     if (!loading && spots.length === 0) {
       return (
         <EmptyState
-          className={variant === "mobile" ? "mx-4" : undefined}
+          className={variant === "row" ? "mx-4" : undefined}
           title={nearestAlternative ? "No spots right here" : "No spots in this area yet"}
           description={
             nearestAlternative
@@ -245,7 +273,7 @@ export function HomeExplore({
       );
     }
 
-    return variant === "mobile" ? (
+    return variant === "row" ? (
       <div className="flex gap-3 overflow-x-auto px-4 pb-1 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {spots.map((spot) => (
           <NearbySpotCard
@@ -253,7 +281,7 @@ export function HomeExplore({
             spot={spot}
             distanceKm={userLocation ? distanceKm(userLocation.lat, userLocation.lng, spot.lat, spot.lng) : null}
             selected={spot.id === selectedId}
-            onSelect={() => setSelectedId(spot.id)}
+            onSelect={() => handleSelectSpot(spot)}
             onHoverChange={(hovering) => setHoveredId(hovering ? spot.id : null)}
           />
         ))}
@@ -266,7 +294,7 @@ export function HomeExplore({
             spot={spot}
             distanceKm={userLocation ? distanceKm(userLocation.lat, userLocation.lng, spot.lat, spot.lng) : null}
             selected={spot.id === selectedId}
-            onSelect={() => setSelectedId(spot.id)}
+            onSelect={() => handleSelectSpot(spot)}
             onHoverChange={(hovering) => setHoveredId(hovering ? spot.id : null)}
           />
         ))}
@@ -274,8 +302,13 @@ export function HomeExplore({
     );
   }
 
+  const overlayHidden = sheetSnap === "full";
+
   return (
-    <section className="relative h-[calc(100svh-4rem)] min-h-[560px] overflow-hidden lg:grid lg:min-h-[640px] lg:grid-cols-[minmax(380px,440px)_1fr]">
+    <section
+      ref={sectionRef}
+      className="relative h-[calc(100dvh-4rem-1px)] min-h-[560px] overflow-hidden lg:grid lg:min-h-[640px] lg:grid-cols-[minmax(380px,440px)_1fr]"
+    >
       <div className="absolute inset-0 z-0 lg:static lg:col-start-2 lg:row-start-1">
         <ExploreMap
           spots={spots}
@@ -296,7 +329,10 @@ export function HomeExplore({
           onClick={handleUseMyLocation}
           disabled={locating}
           aria-label="Use my current location"
-          className="absolute right-4 bottom-[196px] z-[900] flex size-11 select-none items-center justify-center rounded-full bg-card shadow-lg shadow-black/15 transition-opacity disabled:opacity-60 lg:bottom-6"
+          className={cn(
+            "absolute right-4 bottom-[196px] z-10 flex size-11 select-none items-center justify-center rounded-full bg-card shadow-lg shadow-black/15 transition-opacity disabled:opacity-60 lg:z-[900] lg:bottom-6",
+            overlayHidden && "hidden lg:flex",
+          )}
         >
           {locating ? (
             <Loader2 className="size-[18px] animate-spin text-primary" aria-hidden="true" />
@@ -322,16 +358,24 @@ export function HomeExplore({
           </p>
         </div>
 
-        <div className="pointer-events-none absolute inset-x-4 top-4 z-30 lg:static lg:inset-auto lg:px-8">
+        {/* Pill, search bar and chips stack with a flat 8px gap — flexbox,
+            not margins, so they can never overlap each other. Hidden at the
+            sheet's full height so nothing floats over the vertical list. */}
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-x-4 top-4 z-30 flex flex-col gap-2 lg:static lg:inset-auto lg:flex lg:px-8",
+            overlayHidden && "hidden lg:flex",
+          )}
+        >
           {activeTrip ? (
-            <div className="pointer-events-none mb-2.5 flex justify-center lg:mb-3 lg:justify-start">
+            <div className="pointer-events-none flex justify-center lg:justify-start">
               <ActiveTripPill booking={activeTrip} canExtend={canExtend} className="pointer-events-auto" />
             </div>
           ) : null}
           <div className="pointer-events-auto">
             <HomeSearchBar center={{ lat: center[0], lng: center[1] }} onLocationPicked={handleLocationPicked} />
           </div>
-          <div className="pointer-events-auto mt-2.5 flex gap-2 lg:mt-3">
+          <div className="pointer-events-auto flex gap-2">
             <ChipToggle
               selected={intent === "charge"}
               onClick={() => toggleIntent("charge")}
@@ -358,14 +402,24 @@ export function HomeExplore({
         </div>
 
         <div className="pointer-events-auto contents lg:hidden">
-          <MapBottomSheet header={<p className="px-4 pb-2.5 text-sm font-medium text-muted-foreground">{countLabel}</p>}>
-            {renderList("mobile")}
+          <MapBottomSheet
+            initialSnap="half"
+            peekPx={96}
+            containerHeight={sectionHeight}
+            onSnapChange={setSheetSnap}
+            header={<p className="px-4 pb-2.5 text-sm font-medium text-muted-foreground">{countLabel}</p>}
+          >
+            {sheetSnap === "peek" ? null : sheetSnap === "full" ? (
+              <div className="px-4">{renderList("list")}</div>
+            ) : (
+              renderList("row")
+            )}
           </MapBottomSheet>
         </div>
 
         <div className="hidden lg:block lg:flex-1 lg:overflow-y-auto lg:px-8 lg:pb-8">
           <p className="pb-3 text-sm font-medium text-muted-foreground">{countLabel}</p>
-          {renderList("desktop")}
+          {renderList("list")}
         </div>
       </div>
     </section>
