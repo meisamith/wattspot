@@ -18,7 +18,7 @@ export type VehicleProfile = {
   maxAcKw: number | null;
 };
 
-export const OTHER_VEHICLE_ID = "other-petrol";
+const OTHER_VEHICLE_ID = "other-petrol";
 
 export const VEHICLES: VehicleProfile[] = [
   { id: "tata-nexon-ev", label: "Tata Nexon EV", shortLabel: "Nexon EV", category: "4W", connector: "CCS2", batteryKwh: 40.5, rangeKm: 325, maxAcKw: 7.2 },

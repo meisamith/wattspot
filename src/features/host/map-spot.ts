@@ -2,7 +2,7 @@ import { windowsToHours } from "@/features/host/availability-grid";
 import type { WizardFormValues } from "@/features/host/types";
 import type { AvailabilityRow, SpotRow } from "@/types/database";
 
-export function pathFromPublicUrl(url: string, bucket: string): string {
+function pathFromPublicUrl(url: string, bucket: string): string {
   const marker = `/object/public/${bucket}/`;
   const idx = url.indexOf(marker);
   return idx >= 0 ? url.slice(idx + marker.length) : url;

@@ -1,12 +1,5 @@
 import type { WizardSchema } from "@/features/host/schemas";
 
-export type WizardCategory = "parking" | "charger" | "both";
-
-export type PhotoValue = {
-  url: string;
-  path: string;
-};
-
 export type WizardFormValues = WizardSchema;
 
 export type WizardStepId =

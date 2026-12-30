@@ -1,9 +1,9 @@
 import { getISTParts } from "@/lib/datetime";
-import type { AvailabilityRow, VehicleType } from "@/types/database";
+import type { AvailabilityRow } from "@/types/database";
 
 export type AvailabilityWindow = { start: string; end: string };
 
-export const DURATION_STEP_MINUTES = 30;
+const DURATION_STEP_MINUTES = 30;
 export const MIN_BOOKING_HOURS = 0.5;
 export const MAX_BOOKING_HOURS = 12;
 
@@ -25,7 +25,7 @@ export function windowsForDay(
     .sort((a, b) => a.start.localeCompare(b.start));
 }
 
-export function hasAvailabilityOnDay(availability: AvailabilityRow[], dayOfWeek: number): boolean {
+function hasAvailabilityOnDay(availability: AvailabilityRow[], dayOfWeek: number): boolean {
   return availability.some((a) => a.day_of_week === dayOfWeek);
 }
 
@@ -34,7 +34,7 @@ export function timeToMinutes(time: string): number {
   return h * 60 + m;
 }
 
-export function minutesToTime(totalMinutes: number): string {
+function minutesToTime(totalMinutes: number): string {
   const h = Math.floor(totalMinutes / 60) % 24;
   const m = totalMinutes % 60;
   return `${pad(h)}:${pad(m)}`;
@@ -104,10 +104,6 @@ export function istWallTimeToDate(dateKey: string, time: string): Date {
   const [hour, minute] = time.split(":").map(Number);
   const utcMs = Date.UTC(year, month - 1, day, hour, minute) - (5 * 60 + 30) * 60 * 1000;
   return new Date(utcMs);
-}
-
-export function vehicleOptionsFor(spotVehicleTypes: VehicleType[]): VehicleType[] {
-  return spotVehicleTypes;
 }
 
 export const FREE_CANCELLATION_WINDOW_HOURS = 2;

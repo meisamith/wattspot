@@ -4,7 +4,7 @@
 // and caches repeat lookups across every visitor (see
 // src/lib/nominatim-proxy.ts), which a per-browser-tab throttle can't do.
 
-export type NominatimAddress = {
+type NominatimAddress = {
   suburb?: string;
   neighbourhood?: string;
   city_district?: string;

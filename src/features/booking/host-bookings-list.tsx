@@ -1,7 +1,5 @@
 "use client";
 
-"use client";
-
 import { CalendarX } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/shared/empty-state";

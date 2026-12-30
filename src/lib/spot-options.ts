@@ -1,5 +1,6 @@
 import { MapPin, BatteryCharging, Layers } from "lucide-react";
 import type { ConnectorType, VehicleType } from "@/types/database";
+import { PLATFORM_FEE_RATE } from "@/lib/money";
 
 export const CATEGORY_OPTIONS: {
   value: "parking" | "charger" | "both";
@@ -81,7 +82,7 @@ export const DAY_LABELS = [
   { value: 6, short: "Sat", long: "Saturday" },
 ];
 
-export const PLATFORM_FEE_RATE = 0.15;
+export { PLATFORM_FEE_RATE };
 
 export function priceHint(category: "parking" | "charger" | "both"): string {
   if (category === "parking") return "Hosts nearby usually charge ₹20–60/hr for parking.";

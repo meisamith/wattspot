@@ -9,7 +9,7 @@ export function hourKey(day: number, hour: number): string {
   return `${day}-${hour}`;
 }
 
-export function parseHourKey(key: string): { day: number; hour: number } {
+function parseHourKey(key: string): { day: number; hour: number } {
   const [day, hour] = key.split("-").map(Number);
   return { day, hour };
 }

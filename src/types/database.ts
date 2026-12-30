@@ -15,7 +15,7 @@ export type ConnectorType =
   | "CHAdeMO";
 export type BookingStatus = "pending" | "confirmed" | "cancelled" | "completed";
 
-export type ProfileRow = {
+type ProfileRow = {
   id: string;
   full_name: string | null;
   phone: string | null;
@@ -110,7 +110,7 @@ export type ReviewRow = {
 
 export type FeedbackCategory = "bug" | "idea" | "love_it" | "other";
 
-export type FeedbackRow = {
+type FeedbackRow = {
   id: string;
   user_id: string | null;
   message: string;

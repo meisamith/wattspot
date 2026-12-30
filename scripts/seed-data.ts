@@ -1,6 +1,6 @@
 import type { ConnectorType, SpotType, VehicleType } from "../src/types/database";
 
-export type SeedReview = { rating: number; comment: string };
+type SeedReview = { rating: number; comment: string };
 
 export type SeedSpot = {
   title: string;

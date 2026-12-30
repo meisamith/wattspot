@@ -2,8 +2,6 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 
-export type RateLimitResult = { ok: boolean; message: string };
-
 export function rateLimitMessage(retryHint = "a little while"): string {
   return `You're doing that too often — please try again in ${retryHint}.`;
 }
