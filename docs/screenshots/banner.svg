@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 200" width="880" height="200">
+  <style>
+    .word { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+    .title { fill: #18181B; }
+    .tagline { fill: #52525B; }
+    @media (prefers-color-scheme: dark) {
+      .title { fill: #FAFAFA; }
+      .tagline { fill: #A1A1AA; }
+    }
+  </style>
+  <rect x="40" y="48" width="104" height="104" rx="24" fill="#047857"/>
+  <path
+    d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"
+    fill="#A3E635"
+    transform="translate(63 76) scale(2.1)"
+  />
+  <text x="168" y="108" class="word title" font-size="56" font-weight="700">WattSpot</text>
+  <text x="170" y="142" class="word tagline" font-size="21">Airbnb for EV chargers and parking — Mysuru &amp; Bengaluru</text>
+</svg>
