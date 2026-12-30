@@ -11,7 +11,7 @@ import {
   DAY_LABELS,
 } from "@/lib/spot-options";
 import { hoursToWindows } from "@/features/host/availability-grid";
-import { formatTime12h } from "@/lib/time-format";
+import { formatTime12h } from "@/lib/datetime";
 import { SpotImage } from "@/components/shared/spot-image";
 import type { WizardFormValues, WizardStepId } from "@/features/host/types";
 

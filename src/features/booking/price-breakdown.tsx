@@ -1,7 +1,7 @@
 import { Separator } from "@/components/ui/separator";
 import { AnimatedNumber } from "@/components/shared/animated-number";
 import { computeBookingPrice } from "@/lib/money";
-import { formatDuration } from "@/lib/time-format";
+import { formatDuration } from "@/lib/datetime";
 
 export function PriceBreakdown({
   hours,

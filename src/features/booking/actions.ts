@@ -4,10 +4,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { refundRazorpayPayment } from "@/lib/razorpay";
 import { computeBookingPrice, rupeesToPaise } from "@/lib/money";
-import { getISTParts } from "@/lib/datetime";
+import { getISTParts, formatDuration } from "@/lib/datetime";
 import { checkRateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import { safeDbErrorMessage } from "@/lib/safe-error";
-import { formatDuration } from "@/lib/time-format";
 import { createBookingSchema, type CreateBookingInput } from "./schemas";
 import {
   windowsForDay,

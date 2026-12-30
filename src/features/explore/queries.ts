@@ -1,6 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
-import { formatTime12h } from "@/lib/time-format";
-import { getISTParts } from "@/lib/datetime";
+import { formatTime12h, getISTParts } from "@/lib/datetime";
 import type { LatLngBounds } from "@/lib/geo";
 import type { AvailabilityRow, SpotRow } from "@/types/database";
 import type { ExploreFilters } from "./types";

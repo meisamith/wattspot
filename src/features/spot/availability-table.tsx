@@ -1,5 +1,5 @@
 import { DAY_LABELS } from "@/lib/spot-options";
-import { formatTime12h } from "@/lib/time-format";
+import { formatTime12h } from "@/lib/datetime";
 import type { AvailabilityRow } from "@/types/database";
 
 export function SpotAvailabilityTable({ availability }: { availability: AvailabilityRow[] }) {

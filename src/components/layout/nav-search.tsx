@@ -11,9 +11,7 @@ import { MagneticButton } from "@/components/shared/magnetic-button";
 import { searchAddress, type NominatimResult } from "@/lib/geocode";
 import { SPRING, TRANSITION } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-
-const RECENTS_KEY = "wattspot:recent-searches";
-const MAX_RECENTS = 4;
+import { getRecents, addRecent, type RecentSearch } from "./recent-searches";
 
 const POPULAR_LOCALITIES = [
   "Jayalakshmipuram, Mysuru",
@@ -22,26 +20,6 @@ const POPULAR_LOCALITIES = [
   "Koramangala, Bengaluru",
   "Jayanagar, Bengaluru",
 ];
-
-type RecentSearch = { label: string; lat: number; lng: number };
-
-function getRecents(): RecentSearch[] {
-  try {
-    const raw = localStorage.getItem(RECENTS_KEY);
-    return raw ? (JSON.parse(raw) as RecentSearch[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function addRecent(entry: RecentSearch) {
-  try {
-    const next = [entry, ...getRecents().filter((r) => r.label !== entry.label)].slice(0, MAX_RECENTS);
-    localStorage.setItem(RECENTS_KEY, JSON.stringify(next));
-  } catch {
-    // Storage disabled — recents just won't persist, which is harmless.
-  }
-}
 
 const DESKTOP_QUERY = "(min-width: 768px)";
 

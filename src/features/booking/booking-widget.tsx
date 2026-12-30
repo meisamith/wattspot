@@ -12,7 +12,7 @@ import { CoachPill } from "@/components/shared/coach-pill";
 import { AsyncButton, type AsyncButtonStatus } from "@/components/shared/async-button";
 import { VEHICLE_OPTIONS } from "@/lib/spot-options";
 import { estimateChargeAddedKm, type VehicleProfile } from "@/lib/vehicles";
-import { formatTime12h, formatDuration } from "@/lib/time-format";
+import { formatTime12h, formatDuration } from "@/lib/datetime";
 import { computeBookingPrice, formatRupees } from "@/lib/money";
 import { createBookingAction } from "./actions";
 import {
