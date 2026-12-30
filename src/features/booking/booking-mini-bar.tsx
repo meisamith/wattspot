@@ -97,26 +97,33 @@ export function BookingMiniBar({
   return (
     <div
       className={cn(
-        "relative flex items-center gap-3 border-b border-border bg-card px-4 py-2.5 shadow-sm",
+        "flex items-center gap-3 border-b border-border bg-card px-4 py-2.5 shadow-sm",
         className,
       )}
     >
+      {/* The Link wraps exactly the photo+name+status — not an absolutely
+          positioned sibling behind them. A click on the photo or text is a
+          click *inside* this Link (it bubbles through its own ancestor
+          chain), so it always navigates; an invisible same-size overlay
+          sibling would only "look" clickable there; a tap on the photo div
+          itself has no handler of its own and nothing to bubble into,
+          since the Link isn't its ancestor. */}
       <Link
         href={`/bookings/${booking.id}`}
         aria-label={`Open booking for ${booking.spots.title}`}
-        className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-      />
+        className="flex min-w-0 flex-1 items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      >
+        <div className="size-11 shrink-0 overflow-hidden rounded-lg">
+          <SpotImage src={booking.spots.photos[0]} alt="" category={booking.spots.spot_type} sizes="44px" />
+        </div>
 
-      <div className="relative size-11 shrink-0 overflow-hidden rounded-lg">
-        <SpotImage src={booking.spots.photos[0]} alt="" category={booking.spots.spot_type} sizes="44px" />
-      </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium text-foreground">{booking.spots.title}</p>
+          <p className="truncate text-xs text-muted-foreground">{statusLabel(phase, booking, now)}</p>
+        </div>
+      </Link>
 
-      <div className="relative min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground">{booking.spots.title}</p>
-        <p className="truncate text-xs text-muted-foreground">{statusLabel(phase, booking, now)}</p>
-      </div>
-
-      <div className="relative shrink-0">
+      <div className="shrink-0">
         {phase === "upcoming" ? (
           <Button asChild size="sm" variant="outline">
             <a href={directionsUrl} target="_blank" rel="noreferrer">

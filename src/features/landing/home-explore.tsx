@@ -67,6 +67,7 @@ export function HomeExplore({
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>("half");
   const [sectionHeight, setSectionHeight] = useState(0);
   const [rowHeight, setRowHeight] = useState(0);
+  const [forceSnapToken, setForceSnapToken] = useState(0);
 
   const requestIdRef = useRef(0);
   const altRequestIdRef = useRef(0);
@@ -236,6 +237,32 @@ export function HomeExplore({
     setFlyToken((t) => t + 1);
   }
 
+  // Tapping a pin selects it (same as a card) and, if the sheet is
+  // currently collapsed to peek (no cards showing at all), expands it to
+  // half so the now-highlighted card is actually visible.
+  function handleMapSelect(spotId: string) {
+    setSelectedId(spotId);
+    if (sheetSnap === "peek") {
+      setForceSnapToken((t) => t + 1);
+    }
+  }
+
+  // Whenever selection changes (from a pin tap or a card tap), scroll
+  // whichever card list is currently visible so that card is in view —
+  // harmless no-op if it's a card tap and already in view, and skips the
+  // desktop-list's duplicate markup when it's hidden (zero-size, so
+  // scrollIntoView on it would be a no-op anyway, but checking avoids a
+  // pointless smooth-scroll animation firing on a display:none element).
+  useEffect(() => {
+    if (!selectedId) return;
+    const matches = document.querySelectorAll(`[data-spot-id="${selectedId}"]`);
+    matches.forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return;
+      el.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    });
+  }, [selectedId]);
+
   const countLabel = loading ? "Finding spots…" : `${spots.length} spot${spots.length === 1 ? "" : "s"} near you`;
 
   // Distance always shows on cards — fall back to the map's current centre
@@ -341,7 +368,7 @@ export function HomeExplore({
           spots={spots}
           selectedId={selectedId}
           hoveredId={hoveredId}
-          onSelect={setSelectedId}
+          onSelect={handleMapSelect}
           onHover={setHoveredId}
           center={center}
           zoom={zoom}
@@ -429,6 +456,8 @@ export function HomeExplore({
             containerHeight={sectionHeight}
             fitRowHeight={rowHeight}
             onSnapChange={setSheetSnap}
+            forceSnap="half"
+            forceSnapToken={forceSnapToken}
             topBar={
               activeTrip && sheetSnap !== "full" ? (
                 <BookingMiniBar booking={activeTrip} canExtend={canExtend} />

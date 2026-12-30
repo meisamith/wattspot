@@ -31,6 +31,13 @@ export function MapBottomSheet({
   // ignored for a snap once this is provided.
   fitRowHeight,
   onSnapChange,
+  // Imperatively snap to this height — e.g. expanding from peek when a map
+  // pin gets tapped so its card is actually visible. Paired with
+  // `forceSnapToken`: bump the token any time you want this applied again,
+  // since passing the same `forceSnap` value twice in a row wouldn't
+  // otherwise re-trigger anything (same pattern as this app's `flyToken`).
+  forceSnap,
+  forceSnapToken,
   topBar,
   header,
   children,
@@ -43,6 +50,8 @@ export function MapBottomSheet({
   containerHeight?: number;
   fitRowHeight?: number;
   onSnapChange?: (snap: SheetSnap) => void;
+  forceSnap?: SheetSnap;
+  forceSnapToken?: number;
   topBar?: React.ReactNode;
   header: React.ReactNode;
   children: React.ReactNode;
@@ -104,6 +113,20 @@ export function MapBottomSheet({
     // Only runs once, the moment all the needed measurements are ready.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewportH, fitting, chromeHeight, fitRowHeight]);
+
+  const lastForceTokenRef = useRef(forceSnapToken);
+  useEffect(() => {
+    if (forceSnapToken === undefined || forceSnapToken === lastForceTokenRef.current) return;
+    lastForceTokenRef.current = forceSnapToken;
+    if (!didInitRef.current || forceSnap === undefined) return;
+    animate(y, targets[forceSnap], { type: "spring", stiffness: 420, damping: 42 });
+    onSnapChange?.(forceSnap);
+    // Fires only when the token actually changes, not when forceSnap's
+    // *value* changes — otherwise requesting the same snap twice in a row
+    // (e.g. tapping two different pins while already at "half") wouldn't
+    // re-trigger anything the second time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [forceSnapToken]);
 
   function handleDragEnd(_event: PointerEvent | MouseEvent | TouchEvent, info: PanInfo) {
     const projected = y.get() + info.velocity.y * 0.2;

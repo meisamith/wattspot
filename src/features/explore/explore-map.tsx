@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -11,7 +11,7 @@ import {
   useMapEvents,
 } from "react-leaflet";
 import MarkerClusterGroup from "react-leaflet-cluster";
-import type L from "leaflet";
+import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 import { RefreshCw } from "lucide-react";
@@ -102,6 +102,32 @@ export default function ExploreMap({
   const [liveBounds, setLiveBounds] = useState<LatLngBounds | null>(null);
   const markerRefs = useRef(new Map<string, L.Marker>());
 
+  // Icon AND position must both keep a stable identity across re-renders
+  // (selecting/hovering a spot re-renders this whole list): react-leaflet's
+  // Marker update only compares `icon`/`position` by *reference*, so a fresh
+  // `[spot.lat, spot.lng]` array or icon object literal every render makes it
+  // call `marker.setLatLng()`/`setIcon()` on every marker, every time —
+  // and doing that to a marker that's currently a spiderfied leg of an open
+  // cluster makes Leaflet.markercluster treat it as moved/changed and
+  // re-collapse the whole cluster. That's why tapping a spiderfied pin
+  // looked like it did nothing, even though the selection itself was
+  // registering correctly underneath. Keyed on `spots` (not
+  // selectedId/hoveredId — that highlight is applied by direct DOM mutation
+  // in the effect below, not through the icon or position).
+  const icons = useMemo(() => {
+    const map = new Map<string, L.DivIcon>();
+    spots.forEach((spot) => {
+      map.set(spot.id, createPriceMarkerIcon(spot.price_per_hour, spot.spot_type, isAvailableNow(spot)));
+    });
+    return map;
+  }, [spots]);
+
+  const positions = useMemo(() => {
+    const map = new Map<string, [number, number]>();
+    spots.forEach((spot) => map.set(spot.id, [spot.lat, spot.lng]));
+    return map;
+  }, [spots]);
+
   useEffect(() => {
     markerRefs.current.forEach((marker, id) => {
       const pill = marker.getElement()?.firstElementChild as HTMLElement | null;
@@ -159,10 +185,28 @@ export default function ExploreMap({
                 if (instance) markerRefs.current.set(spot.id, instance);
                 else markerRefs.current.delete(spot.id);
               }}
-              position={[spot.lat, spot.lng]}
-              icon={createPriceMarkerIcon(spot.price_per_hour, spot.spot_type, isAvailableNow(spot))}
+              position={positions.get(spot.id)!}
+              icon={icons.get(spot.id)!}
               eventHandlers={{
-                click: () => onSelect(spot.id),
+                click: (e) => {
+                  // Tightly-packed markers spiderfy (spread in a circle) at
+                  // max zoom instead of clustering further. Leaflet doesn't
+                  // route a marker click to the map via native DOM bubbling
+                  // — it pre-walks the DOM once to collect every listening
+                  // ancestor (marker, then map) into one array and fires
+                  // them in order, stopping only if `e._stopped` got set.
+                  // `L.DomEvent.stopPropagation` sets that flag ONLY when
+                  // given *this* Leaflet-wrapped event (it checks for
+                  // `.originalEvent` and flags that) — passing the native
+                  // `e.originalEvent` instead just calls the native
+                  // `stopPropagation()`, which this internal loop never
+                  // looks at. Without the flag set correctly here, the
+                  // cluster group's "unspiderfy on any map click" handler
+                  // still runs right after this one, so tapping a
+                  // spiderfied pin looked like it did nothing.
+                  L.DomEvent.stopPropagation(e);
+                  onSelect(spot.id);
+                },
                 mouseover: () => onHover(spot.id),
                 mouseout: () => onHover(null),
               }}
