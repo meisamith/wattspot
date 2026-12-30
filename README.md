@@ -73,16 +73,44 @@ Open [http://localhost:3000](http://localhost:3000).
 ### Other useful scripts
 
 ```bash
-npm run lint        # ESLint
-npm run typecheck   # tsc --noEmit
-npm run build        # production build
+npm run lint             # ESLint
+npm run typecheck        # tsc --noEmit
+npm run build             # production build
+npm run test:e2e         # Playwright smoke suite (see Testing, below)
+npm run security-check   # proves the access-control hardening blocks real attacks
+npm run test:rate-limit  # proves the rate limiter actually throttles
 ```
+
+## Testing
+
+A Playwright smoke suite covers the critical paths end to end: signup/login,
+search, booking + payment (stopping right before Razorpay's own checkout
+UI — never a real transaction), cancelling a booking, publishing a host
+listing through the full wizard, and admin access.
+
+```bash
+npm run test:e2e        # builds, starts the app, and runs the suite
+npm run test:e2e:ui     # same, with Playwright's interactive UI
+```
+
+It only runs against a **production build** — `next dev`'s React Refresh
+client needs `eval()`, which this app's CSP blocks, so dev-mode pages never
+fully hydrate. The suite provisions its own two throwaway accounts (one
+regular driver/host, one admin) via the service-role key the first time it
+runs; see `.env.example` for the optional `E2E_*` variables if you want it
+to reuse specific accounts instead of the built-in defaults. It also needs
+at least one seeded, bookable demo spot (`npm run seed`) for the
+booking/cancel tests to find.
 
 ## Security
 
 WattSpot went through a full security-hardening pass — access control, input validation, file upload handling, rate limiting, payment integrity, auth/session hygiene, and security headers. Every fix assumes an attacker can skip the Next.js app entirely and call Supabase's REST API directly with just the public anon key and their own session, and most of them are backed by two automated proof scripts (`scripts/security-check.ts`, `scripts/test-rate-limit.ts`) that attempt the actual attacks against a live database.
 
 See **[`docs/SECURITY.md`](docs/SECURITY.md)** for the full threat-by-threat writeup, what was tested and how, and the manual Supabase/Vercel dashboard steps still needed before a real launch.
+
+## License
+
+[MIT](LICENSE)
 
 ---
 
