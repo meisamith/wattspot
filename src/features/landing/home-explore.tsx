@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Car, Loader2, LocateFixed, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import { ExploreSpotCard } from "@/features/explore/spot-card";
 import { fetchSpotsInBounds, type ExploreSpot } from "@/features/explore/queries";
 import { DEFAULT_FILTERS } from "@/features/explore/types";
 import type { NearestAlternative } from "@/features/explore/spot-list";
-import { ActiveTripPill } from "@/features/booking/active-trip-pill";
+import { BookingMiniBar } from "@/features/booking/booking-mini-bar";
 import type { BookingWithSpot } from "@/features/booking/queries";
 import { distanceKm, estimateDriveMinutes, type LatLngBounds } from "@/lib/geo";
 import { cn } from "@/lib/utils";
@@ -65,11 +66,13 @@ export function HomeExplore({
   const [nearestAlternative, setNearestAlternative] = useState<NearestAlternative | null>(null);
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>("half");
   const [sectionHeight, setSectionHeight] = useState(0);
+  const [rowHeight, setRowHeight] = useState(0);
 
   const requestIdRef = useRef(0);
   const altRequestIdRef = useRef(0);
   const initialFetchDoneRef = useRef(false);
   const sectionRef = useRef<HTMLElement>(null);
+  const rowObserverRef = useRef<ResizeObserver | null>(null);
 
   // Measure the section's own rendered height (not window.innerHeight) so
   // the bottom sheet's peek/half/full targets are correct regardless of the
@@ -83,6 +86,20 @@ export function HomeExplore({
     });
     observer.observe(el);
     return () => observer.disconnect();
+  }, []);
+
+  // Measure the swipeable card row's own natural height so the sheet's
+  // "half" snap can fit it exactly, with no empty space below. A callback
+  // ref (not a plain ref + one-time effect) because the row swaps between
+  // a loading skeleton and the real content — genuinely different DOM
+  // nodes — and a one-time effect would keep observing the detached node.
+  const setRowRef = useCallback((el: HTMLDivElement | null) => {
+    rowObserverRef.current?.disconnect();
+    rowObserverRef.current = null;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setRowHeight(entry.contentRect.height));
+    observer.observe(el);
+    rowObserverRef.current = observer;
   }, []);
 
   const filters = useMemo(() => {
@@ -221,6 +238,10 @@ export function HomeExplore({
 
   const countLabel = loading ? "Finding spots…" : `${spots.length} spot${spots.length === 1 ? "" : "s"} near you`;
 
+  // Distance always shows on cards — fall back to the map's current centre
+  // when the driver hasn't shared (or picked) a location yet.
+  const distanceOrigin = userLocation ?? { lat: center[0], lng: center[1] };
+
   // "row" — the horizontal swipeable cards shown at peek/half on mobile.
   // "list" — the vertical scrolling list shown at full on mobile, and
   // always on the desktop column.
@@ -238,7 +259,10 @@ export function HomeExplore({
 
     if (loading && spots.length === 0) {
       return variant === "row" ? (
-        <div className="flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div
+          ref={setRowRef}
+          className="flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {Array.from({ length: 3 }).map((_, i) => (
             <NearbySpotCardSkeleton key={i} />
           ))}
@@ -274,12 +298,15 @@ export function HomeExplore({
     }
 
     return variant === "row" ? (
-      <div className="flex gap-3 overflow-x-auto px-4 pb-1 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div
+        ref={setRowRef}
+        className="flex gap-3 overflow-x-auto px-4 pb-1 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {spots.map((spot) => (
           <NearbySpotCard
             key={spot.id}
             spot={spot}
-            distanceKm={userLocation ? distanceKm(userLocation.lat, userLocation.lng, spot.lat, spot.lng) : null}
+            distanceKm={distanceKm(distanceOrigin.lat, distanceOrigin.lng, spot.lat, spot.lng)}
             selected={spot.id === selectedId}
             onSelect={() => handleSelectSpot(spot)}
             onHoverChange={(hovering) => setHoveredId(hovering ? spot.id : null)}
@@ -292,7 +319,7 @@ export function HomeExplore({
           <ExploreSpotCard
             key={spot.id}
             spot={spot}
-            distanceKm={userLocation ? distanceKm(userLocation.lat, userLocation.lng, spot.lat, spot.lng) : null}
+            distanceKm={distanceKm(distanceOrigin.lat, distanceOrigin.lng, spot.lat, spot.lng)}
             selected={spot.id === selectedId}
             onSelect={() => handleSelectSpot(spot)}
             onHoverChange={(hovering) => setHoveredId(hovering ? spot.id : null)}
@@ -358,8 +385,8 @@ export function HomeExplore({
           </p>
         </div>
 
-        {/* Pill, search bar and chips stack with a flat 8px gap — flexbox,
-            not margins, so they can never overlap each other. Hidden at the
+        {/* Search bar and chips stack with a flat 8px gap — flexbox, not
+            margins, so they can never overlap each other. Hidden at the
             sheet's full height so nothing floats over the vertical list. */}
         <div
           className={cn(
@@ -367,11 +394,6 @@ export function HomeExplore({
             overlayHidden && "hidden lg:flex",
           )}
         >
-          {activeTrip ? (
-            <div className="pointer-events-none flex justify-center lg:justify-start">
-              <ActiveTripPill booking={activeTrip} canExtend={canExtend} className="pointer-events-auto" />
-            </div>
-          ) : null}
           <div className="pointer-events-auto">
             <HomeSearchBar center={{ lat: center[0], lng: center[1] }} onLocationPicked={handleLocationPicked} />
           </div>
@@ -404,13 +426,28 @@ export function HomeExplore({
         <div className="pointer-events-auto contents lg:hidden">
           <MapBottomSheet
             initialSnap="half"
-            peekPx={96}
             containerHeight={sectionHeight}
+            fitRowHeight={rowHeight}
             onSnapChange={setSheetSnap}
+            topBar={
+              activeTrip && sheetSnap !== "full" ? (
+                <BookingMiniBar booking={activeTrip} canExtend={canExtend} />
+              ) : null
+            }
             header={<p className="px-4 pb-2.5 text-sm font-medium text-muted-foreground">{countLabel}</p>}
           >
-            {sheetSnap === "peek" ? null : sheetSnap === "full" ? (
-              <div className="px-4">{renderList("list")}</div>
+            {sheetSnap === "full" ? (
+              <div className="px-4">
+                {renderList("list")}
+                <div className="pt-2 text-center">
+                  <Link
+                    href="/how-it-works"
+                    className="text-sm font-medium text-primary hover:underline"
+                  >
+                    How it works
+                  </Link>
+                </div>
+              </div>
             ) : (
               renderList("row")
             )}

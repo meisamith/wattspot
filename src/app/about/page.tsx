@@ -4,6 +4,9 @@ import { ShieldCheck, Handshake, MapPin } from "lucide-react";
 import { Container } from "@/components/shared/container";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
+import { TrustStrip } from "@/features/landing/trust-strip";
+import { EarningsEstimator } from "@/features/landing/earnings-estimator";
+import { LandingFaq } from "@/features/landing/faq";
 
 export const metadata: Metadata = {
   title: "About",
@@ -51,6 +54,8 @@ export default function AboutPage() {
         </p>
       </div>
 
+      <TrustStrip />
+
       <div className="space-y-4">
         <h2 className="text-h3 font-semibold text-foreground">What we believe</h2>
         <div className="space-y-5">
@@ -66,6 +71,22 @@ export default function AboutPage() {
             </div>
           ))}
         </div>
+      </div>
+
+      <div id="earn" className="scroll-mt-20 space-y-4">
+        <h2 className="text-h3 font-semibold text-foreground text-balance">
+          Have a spare spot or charger? Put it to work.
+        </h2>
+        <p className="text-muted-foreground text-balance">
+          List your driveway, gated parking, or home EV charger in minutes. You set the price
+          and the hours — WattSpot handles bookings and payment.
+        </p>
+        <EarningsEstimator />
+      </div>
+
+      <div className="space-y-4">
+        <h2 className="text-h3 font-semibold text-foreground">Questions, answered</h2>
+        <LandingFaq />
       </div>
 
       <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/40 p-5 sm:flex-row sm:items-center sm:justify-between">

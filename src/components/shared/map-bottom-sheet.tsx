@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { animate, motion, useDragControls, useMotionValue, type PanInfo } from "motion/react";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +24,14 @@ export function MapBottomSheet({
   // this falls back to `window.innerHeight`, which is only correct when the
   // sheet's container really does span the full window.
   containerHeight,
+  // When set, `peek` becomes exactly the measured topBar+handle/header
+  // chrome (no cards at all) and `half` becomes that chrome plus exactly
+  // this many pixels of content — enough to fit the row with zero empty
+  // space below, instead of an arbitrary vh fraction. `peekPx`/`halfVh` are
+  // ignored for a snap once this is provided.
+  fitRowHeight,
   onSnapChange,
+  topBar,
   header,
   children,
   className,
@@ -34,7 +41,9 @@ export function MapBottomSheet({
   halfVh?: number;
   fullVh?: number;
   containerHeight?: number;
+  fitRowHeight?: number;
   onSnapChange?: (snap: SheetSnap) => void;
+  topBar?: React.ReactNode;
   header: React.ReactNode;
   children: React.ReactNode;
   className?: string;
@@ -42,6 +51,8 @@ export function MapBottomSheet({
   const dragControls = useDragControls();
   const y = useMotionValue(0);
   const [windowH, setWindowH] = useState(0);
+  const [chromeHeight, setChromeHeight] = useState(0);
+  const chromeObserverRef = useRef<ResizeObserver | null>(null);
   const didInitRef = useRef(false);
 
   useEffect(() => {
@@ -54,10 +65,25 @@ export function MapBottomSheet({
     return () => window.removeEventListener("resize", measure);
   }, [containerHeight]);
 
+  // A callback ref, not a plain ref + one-time effect: this component
+  // renders `null` on its very first pass (before `viewportH` is known), so
+  // a `useEffect(..., [])` would always observe a still-null ref — it only
+  // ever gets one chance to run, and that chance lands before the chrome
+  // div exists.
+  const setChromeRef = useCallback((el: HTMLDivElement | null) => {
+    chromeObserverRef.current?.disconnect();
+    chromeObserverRef.current = null;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setChromeHeight(entry.contentRect.height));
+    observer.observe(el);
+    chromeObserverRef.current = observer;
+  }, []);
+
   const viewportH = containerHeight ?? windowH;
   const sheetHeight = Math.round(viewportH * fullVh) || 1;
-  const halfVisible = Math.round(viewportH * halfVh);
-  const peekVisible = Math.min(peekPx, Math.max(halfVisible - 24, 72));
+  const fitting = fitRowHeight !== undefined;
+  const halfVisible = fitting ? chromeHeight + fitRowHeight! : Math.round(viewportH * halfVh);
+  const peekVisible = fitting ? chromeHeight || 72 : Math.min(peekPx, Math.max(halfVisible - 24, 72));
 
   const targets = {
     full: 0,
@@ -67,12 +93,17 @@ export function MapBottomSheet({
 
   useEffect(() => {
     if (!viewportH || didInitRef.current) return;
+    // When fitting to content, wait for the chrome's *and* the row's real
+    // height too — otherwise this fires before either ResizeObserver's
+    // first measurement and locks the sheet onto a target computed from a
+    // height of 0.
+    if (fitting && (!chromeHeight || !fitRowHeight)) return;
     didInitRef.current = true;
     y.set(targets[initialSnap]);
     onSnapChange?.(initialSnap);
-    // Only runs once, the moment the container height is first known.
+    // Only runs once, the moment all the needed measurements are ready.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewportH]);
+  }, [viewportH, fitting, chromeHeight, fitRowHeight]);
 
   function handleDragEnd(_event: PointerEvent | MouseEvent | TouchEvent, info: PanInfo) {
     const projected = y.get() + info.velocity.y * 0.2;
@@ -104,12 +135,15 @@ export function MapBottomSheet({
         className,
       )}
     >
-      <div
-        onPointerDown={(e) => dragControls.start(e)}
-        className="shrink-0 touch-none cursor-grab pt-3 pb-1 select-none active:cursor-grabbing"
-      >
-        <div className="mx-auto mb-2.5 h-1.5 w-9 rounded-full bg-border" aria-hidden="true" />
-        {header}
+      <div ref={setChromeRef} className="shrink-0">
+        {topBar}
+        <div
+          onPointerDown={(e) => dragControls.start(e)}
+          className="touch-none cursor-grab pt-3 pb-1 select-none active:cursor-grabbing"
+        >
+          <div className="mx-auto mb-2.5 h-1.5 w-9 rounded-full bg-border" aria-hidden="true" />
+          {header}
+        </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-5">{children}</div>
     </motion.div>

@@ -6,6 +6,8 @@ import { NavbarAuthArea, type NavUser } from "@/components/layout/navbar-auth-ar
 const navLinks = [
   { href: "/explore", label: "Explore" },
   { href: "/host/new", label: "List your spot" },
+  { href: "/about#earn", label: "Earn as a host" },
+  { href: "/about", label: "About" },
 ];
 
 export async function Navbar() {

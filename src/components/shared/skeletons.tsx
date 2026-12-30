@@ -121,22 +121,6 @@ export function HostBookingCardSkeleton() {
   );
 }
 
-export function FeaturedSpotCardSkeleton() {
-  return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card">
-      <Skeleton className="aspect-4/3 w-full rounded-none" />
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <Skeleton className="h-10 w-5/6" />
-        <Skeleton className="h-4 w-1/2" />
-        <div className="mt-auto flex items-center justify-between pt-2">
-          <Skeleton className="h-5 w-14" />
-          <Skeleton className="h-3.5 w-16" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function AuthCardSkeleton({ fields = 2 }: { fields?: number }) {
   return (
     <div className="mx-auto w-full max-w-sm">

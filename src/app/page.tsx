@@ -1,39 +1,6 @@
-import { Suspense } from "react";
-import Link from "next/link";
-import { Container } from "@/components/shared/container";
-import { Separator } from "@/components/ui/separator";
-import { FeaturedSpotCardSkeleton } from "@/components/shared/skeletons";
 import { HomeExplore } from "@/features/landing/home-explore";
-import { TrustStrip } from "@/features/landing/trust-strip";
-import { HowItWorks } from "@/features/landing/how-it-works";
-import { FeaturedSpots } from "@/features/landing/featured-spots";
-import { EarningsEstimator } from "@/features/landing/earnings-estimator";
-import { LandingFaq } from "@/features/landing/faq";
-import { getFeaturedSpots } from "@/features/landing/queries";
 import { getActiveTripForPill } from "@/features/booking/active-trip";
 import { createClient } from "@/lib/supabase/server";
-
-async function FeaturedSpotsSection() {
-  const spots = await getFeaturedSpots();
-  if (spots.length === 0) return null;
-
-  return (
-    <section className="py-16 sm:py-20">
-      <Container className="space-y-8">
-        <div className="space-y-2 text-center">
-          <h2 className="text-h1 font-semibold tracking-tight text-foreground">Top-rated spots nearby</h2>
-          <p className="text-muted-foreground">Real listings, booked and reviewed by real drivers.</p>
-        </div>
-        <FeaturedSpots spots={spots} />
-        <div className="text-center">
-          <Link href="/explore" className="text-sm font-medium text-primary hover:underline">
-            See all spots →
-          </Link>
-        </div>
-      </Container>
-    </section>
-  );
-}
 
 export default async function Home() {
   const supabase = await createClient();
@@ -43,72 +10,9 @@ export default async function Home() {
   const activeTrip = user ? await getActiveTripForPill(supabase, user.id) : null;
 
   return (
-    <div>
-      <HomeExplore
-        activeTrip={activeTrip?.booking ?? null}
-        canExtend={activeTrip?.canExtend ?? false}
-      />
-
-      {/* The map is the whole mobile home screen — this marketing content
-          below it is desktop-only there, so the page never scrolls past
-          the fixed map on a phone. */}
-      <div className="hidden lg:block">
-        <section className="border-y border-border bg-muted/40 py-6">
-          <Container>
-            <TrustStrip />
-          </Container>
-        </section>
-
-        <section className="py-16 sm:py-20">
-          <Container>
-            <h2 className="mb-10 text-center text-h1 font-semibold tracking-tight text-foreground">
-              How it works
-            </h2>
-            <HowItWorks />
-          </Container>
-        </section>
-
-        <Suspense
-          fallback={
-            <Container className="py-16 sm:py-20">
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <FeaturedSpotCardSkeleton key={i} />
-                ))}
-              </div>
-            </Container>
-          }
-        >
-          <FeaturedSpotsSection />
-        </Suspense>
-
-        <section className="border-t border-border bg-muted/40 py-16 sm:py-20">
-          <Container className="grid gap-10 lg:grid-cols-2 lg:items-center">
-            <div>
-              <h2 className="text-h1 font-semibold tracking-tight text-foreground text-balance">
-                Have a spare spot or charger? Put it to work.
-              </h2>
-              <p className="mt-4 text-muted-foreground text-balance">
-                List your driveway, gated parking, or home EV charger in minutes.
-                You set the price and the hours — WattSpot handles bookings and
-                payment.
-              </p>
-            </div>
-            <EarningsEstimator />
-          </Container>
-        </section>
-
-        <section className="py-16 sm:py-20">
-          <Container className="space-y-10">
-            <h2 className="text-center text-h1 font-semibold tracking-tight text-foreground">
-              Questions, answered
-            </h2>
-            <LandingFaq />
-          </Container>
-        </section>
-
-        <Separator />
-      </div>
-    </div>
+    <HomeExplore
+      activeTrip={activeTrip?.booking ?? null}
+      canExtend={activeTrip?.canExtend ?? false}
+    />
   );
 }
