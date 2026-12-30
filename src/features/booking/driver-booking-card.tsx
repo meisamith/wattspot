@@ -49,7 +49,7 @@ export function DriverBookingCard({
   }
 
   return (
-    <Card className="overflow-hidden ring-1 ring-foreground/10">
+    <Card data-testid={`booking-card-${booking.id}`} className="overflow-hidden ring-1 ring-foreground/10">
       <div className="flex gap-3 p-3 sm:p-4">
         <div className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-muted sm:size-24">
           <SpotImage src={booking.spots.photos[0]} alt="" category={booking.spots.spot_type} sizes="96px" />
